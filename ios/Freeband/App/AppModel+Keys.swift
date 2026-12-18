@@ -21,7 +21,7 @@ extension AppModel {
         for group in BandKey.groupedByBand(keys) {
             let lead = group[0]
             let match = bands.first { band in
-                if let a = band.macSuffix, let b = lead.macSuffix { return a == b }
+                if let a = band.mac.flatMap(BandKey.address), let b = lead.mac.flatMap(BandKey.address) { return a == b }
                 return band.name == lead.name.trimmingCharacters(in: .whitespaces)
             }
             let band = match ?? Band(name: BandKey.bestName(group), mac: lead.mac)
@@ -39,10 +39,40 @@ extension AppModel {
         return result
     }
 
+    enum PairingSaveError: LocalizedError {
+        case storage
+        var errorDescription: String? { String(localized: "Could not save the band. Unlock this iPhone and try saving again.") }
+    }
+
+    func savePairing(name: String, address: String, key: Data, peripheral: UUID?, appDeviceID: String?) throws -> Band {
+        guard !isDemo, let mac = BandKey.address(address), key.count == 16 else { throw PairingSaveError.storage }
+        let bands = try context.fetch(FetchDescriptor<Band>())
+        let existing = bands.first { $0.mac.flatMap(BandKey.address) == mac }
+        let band = existing ?? Band(name: name, mac: mac)
+        let hex = key.map { String(format: "%02x", $0) }.joined()
+        guard Vault.storePairingKey(hex, for: band.id) else { throw PairingSaveError.storage }
+        if existing == nil {
+            context.insert(band)
+            do { try context.save() } catch {
+                context.delete(band)
+                Vault.removeBandKey(band.id)
+                throw PairingSaveError.storage
+            }
+        }
+        if let peripheral {
+            UserDefaults.standard.set(appDeviceID, forKey: "localPairing.\(band.id.uuidString)")
+            UserDefaults.standard.set(peripheral.uuidString, forKey: "pairedPeripheral.\(band.id.uuidString)")
+        }
+        UserDefaults.standard.set(band.id.uuidString, forKey: "selectedBand")
+        return band
+    }
+
     /// Removes the band with everything stored for it: samples, raw files, derived rows, scores.
     func remove(_ band: Band) {
         let id = band.id
         Vault.removeBandKey(id)
+        UserDefaults.standard.removeObject(forKey: "localPairing.\(id.uuidString)")
+        UserDefaults.standard.removeObject(forKey: "pairedPeripheral.\(id.uuidString)")
         try? context.delete(model: Sample.self, where: #Predicate { $0.bandID == id })
         try? context.delete(model: ActivityBlob.self, where: #Predicate { $0.bandID == id })
         ActivityIngest.deleteDerived(context: context, bandID: id, includingScores: true)

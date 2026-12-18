@@ -15,6 +15,8 @@ final class AppModel: ObservableObject {
     let link: BandLink
     let context: ModelContext
     let ingest: ActivityIngest
+    var settingUpBand = false
+    @Published private(set) var watchFaceResult: [UUID: String] = [:]
 
     /// Local midnight of the current day; changes at midnight and on clock/time-zone changes.
     @Published private(set) var today = Calendar.current.startOfDay(for: Date())
@@ -110,11 +112,25 @@ final class AppModel: ObservableObject {
         let keys = Vault.bandKeys(band.id)
         guard !keys.isEmpty else { return nil }
         return BandTarget(id: band.id, name: band.name, mac: band.mac, macSuffix: band.macSuffix,
-                          keys: keys.map { BandKey(hex: $0).data })
+                          keys: keys.map { BandKey(hex: $0).data },
+                          appDeviceID: UserDefaults.standard.string(forKey: "localPairing.\(band.id.uuidString)"),
+                          pairedPeripheral: UserDefaults.standard.string(forKey: "pairedPeripheral.\(band.id.uuidString)").flatMap(UUID.init))
     }
 
-    func start(_ band: Band, _ purpose: BandLink.Purpose) {
-        guard let target = target(for: band) else { return }
+    func start(_ band: Band, _ purpose: BandLink.Purpose, selectedPeripheral: UUID? = nil) {
+        guard !settingUpBand else { return }
+        guard var target = target(for: band) else {
+            if purpose.face != nil {
+                watchFaceResult[band.id] = String(localized: "Pair this band before applying a watch face.")
+            }
+            return
+        }
+        if purpose.face != nil {
+            guard !link.phase.isBusy else { return }
+            watchFaceResult[band.id] = nil
+            UIApplication.shared.isIdleTimerDisabled = true
+        }
+        if purpose == .check { target.selectedPeripheral = selectedPeripheral }
         sessionDrafts = []
         sessionIngest = IngestSummary()
         link.start(target, purpose: purpose)
@@ -216,7 +232,7 @@ final class AppModel: ObservableObject {
 
     /// Holds a session with the selected band while Stay connected is on; lets go otherwise.
     func updateHold() {
-        guard !isDemo, UserDefaults.standard.bool(forKey: Self.stayConnectedKey) else {
+        guard !settingUpBand, !isDemo, UserDefaults.standard.bool(forKey: Self.stayConnectedKey) else {
             link.hold(nil)
             return
         }
@@ -242,8 +258,7 @@ final class AppModel: ObservableObject {
     /// (docs/STAY-CONNECTED.md section 3).
     func enterBackground() {
         scheduleBackgroundRefresh()
-        // A sync, a check or a command finishes in the background; only Live is cut short.
-        if link.phase.isBusy, link.phase != .live {
+        if link.phase.isBusy, link.phase != .live, link.purpose.face == nil {
             Task { await self.finishInBackground() }
         } else {
             stop()
@@ -342,6 +357,15 @@ final class AppModel: ObservableObject {
     /// `lastSyncAt` moves only on a complete session. Files that arrived are parsed whatever the
     /// outcome; webhooks get `sync.completed` or `sync.partial`, nothing on failure.
     private func sessionEnded(_ id: UUID, _ outcome: BandLink.Outcome) {
+        if let face = link.purpose.face {
+            UIApplication.shared.isIdleTimerDisabled = false
+            switch outcome {
+            case .complete: watchFaceResult[id] = String(localized: "The band confirmed \(face.title) is active.")
+            case .failed(let error): watchFaceResult[id] = error.message
+            case .partial(let reason): watchFaceResult[id] = reason
+            }
+            return
+        }
         if let sent = sleepWriteBack, sent.bandID == id {
             sleepWriteBack = nil
             if outcome == .complete { UserDefaults.standard.set(sent.wake, forKey: "sleepToBandWake.\(id.uuidString)") }
@@ -396,9 +420,9 @@ final class AppModel: ObservableObject {
         var keeper: [String: Band] = [:]
         var changed = false
         for band in bands {
-            guard let suffix = band.macSuffix else { continue }
-            guard let first = keeper[suffix] else {
-                keeper[suffix] = band
+            guard let address = band.mac.flatMap(BandKey.address) else { continue }
+            guard let first = keeper[address] else {
+                keeper[address] = band
                 continue
             }
             let from = band.id

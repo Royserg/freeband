@@ -38,11 +38,12 @@ private struct NoBandView: View {
                     .accessibilityAddTraits(.isHeader)
                 EmptyState(systemImage: "rectangle.portrait",
                            title: String(localized: "No band yet"),
-                           message: String(localized: "Add your band with the key Mi Fitness keeps on this phone."),
+                           message: String(localized: "Scan your band, find it with Bluetooth or use an existing pairing."),
                            actionTitle: String(localized: "Add band")) { router.addingBand = true }
             }
             .padding(.horizontal, FBSpace.gutter)
             .padding(.top, FBSpace.m)
+            .containerRelativeFrame(.horizontal, alignment: .leading)
         }
         .fbScreen()
         .toolbar(.hidden, for: .navigationBar)
@@ -229,6 +230,7 @@ private struct TodayContent: View {
             .padding(.horizontal, FBSpace.gutter)
             .padding(.top, FBSpace.xs)
             .padding(.bottom, FBSpace.xl)
+            .containerRelativeFrame(.horizontal, alignment: .leading)
             .animation(FBMotion.standard, value: router.isFinding)
         }
         .fbScreen()
@@ -314,7 +316,10 @@ private struct TodayContent: View {
     private var hero: some View {
         NavigationLink(value: Route.score(.recovery, day: day.index)) {
             Card(padding: FBSpace.m) {
-                HStack(alignment: .center, spacing: FBSpace.m) {
+                let layout = dynamicTypeSize >= .xxLarge
+                    ? AnyLayout(VStackLayout(spacing: FBSpace.m))
+                    : AnyLayout(HStackLayout(spacing: FBSpace.m))
+                layout {
                     ScoreArc(kind: .recovery, value: history.score(.recovery, day), style: .hero)
                     VStack(alignment: .leading, spacing: FBSpace.xs) {
                         VStack(alignment: .leading, spacing: 0) {
@@ -339,16 +344,20 @@ private struct TodayContent: View {
     }
 
     private func fact(_ label: String, _ value: String?) -> some View {
-        HStack(alignment: .firstTextBaseline) {
+        let stacked = dynamicTypeSize.isAccessibilitySize
+        let layout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+        return layout {
             Text(label)
                 .textStyle(.subhead)
                 .foregroundStyle(.textSecondary)
-            Spacer(minLength: FBSpace.xs)
+            if !stacked { Spacer(minLength: FBSpace.xs) }
             Text(value ?? "–")
                 .textStyle(.figureS)
                 .foregroundStyle(value == nil ? Color.textTertiary : Color.textPrimary)
         }
-        .lineLimit(1)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
     }
 
@@ -404,7 +413,8 @@ private struct TodayContent: View {
                      trend: minutes.map { $0.heartRate.compactMap { ValidRange.hr($0).map(Double.init) } } ?? [],
                      color: .heart, wide: true, note: heart.map { FBFormat.time($0.at) })
             tile(.steps, wide: true)
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: FBSpace.xs), GridItem(.flexible())], spacing: FBSpace.xs) {
+            let columns = Array(repeating: GridItem(.flexible(), spacing: FBSpace.xs), count: dynamicTypeSize.isAccessibilitySize ? 1 : 2)
+            LazyVGrid(columns: columns, spacing: FBSpace.xs) {
                 // From the band's own daily summary: what it counts as burned by moving, and stress.
                 let summary = history.summary(day)
                 StatTile(title: String(localized: "Active calories"), value: summary?.activeCalories.map { FBFormat.number($0) },

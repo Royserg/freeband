@@ -2,7 +2,7 @@ import Foundation
 import Security
 import SQLite3
 
-/// One device entry from Mi Fitness's VirtualDevice_registerList.
+/// One band credential, from a pairing or Mi Fitness.
 struct BandKey: Equatable {
     let name: String
     let mac: String?
@@ -18,6 +18,37 @@ struct BandKey: Equatable {
             let next = hex.index(index, offsetBy: 2)
             out.append(UInt8(hex[index..<next], radix: 16) ?? 0)
             index = next
+        }
+        return out
+    }
+
+    static func address(_ text: String) -> String? {
+        let pieces = text.split(whereSeparator: { $0 == ":" || $0 == "-" })
+        guard text.utf8.count == 12 || (text.utf8.count == 17 && pieces.count == 6 && pieces.allSatisfy({ $0.utf8.count == 2 })) else { return nil }
+        let value = pieces.joined()
+        guard value.count == 12, value.allSatisfy({ $0.isASCII && $0.isHexDigit }) else { return nil }
+        return value.uppercased()
+    }
+
+    static func bytes(fromHex hex: String) -> Data? {
+        let keyLength = 16
+        guard hex.utf8.count == keyLength * 2 else { return nil }
+        var out = Data(capacity: keyLength)
+        var high: UInt8?
+        for byte in hex.utf8 {
+            let nibble: UInt8
+            switch byte {
+            case UInt8(ascii: "0")...UInt8(ascii: "9"): nibble = byte - UInt8(ascii: "0")
+            case UInt8(ascii: "a")...UInt8(ascii: "f"): nibble = byte - UInt8(ascii: "a") + 10
+            case UInt8(ascii: "A")...UInt8(ascii: "F"): nibble = byte - UInt8(ascii: "A") + 10
+            default: return nil
+            }
+            if let first = high {
+                out.append(first << 4 | nibble)
+                high = nil
+            } else {
+                high = nibble
+            }
         }
         return out
     }
@@ -227,12 +258,29 @@ enum Vault {
          kSecAttrAccount as String: account]
     }
 
-    static func set(_ value: String, for account: String) {
-        SecItemDelete(query(account) as CFDictionary)
+    static func storePairingKey(_ hex: String, for id: UUID) -> Bool {
+        let account = "band-key-\(id.uuidString)"
+        var request = query(account)
+        request[kSecReturnData as String] = true
+        var result: CFTypeRef?
+        let status = SecItemCopyMatching(request as CFDictionary, &result)
+        if status == errSecItemNotFound { return set(hex, for: account) }
+        guard status == errSecSuccess, let data = result as? Data,
+              let value = String(data: data, encoding: .utf8) else { return false }
+        let previous = value.split(separator: ",").map(String.init)
+        guard previous.allSatisfy({ BandKey.bytes(fromHex: $0) != nil }) else { return false }
+        return set(([hex] + previous.filter { $0 != hex }).joined(separator: ","), for: account)
+    }
+
+    @discardableResult
+    static func set(_ value: String, for account: String) -> Bool {
         var item = query(account)
         item[kSecValueData as String] = Data(value.utf8)
         item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        SecItemAdd(item as CFDictionary, nil)
+        let status = SecItemAdd(item as CFDictionary, nil)
+        guard status == errSecDuplicateItem else { return status == errSecSuccess }
+        let changes = [kSecValueData as String: Data(value.utf8)]
+        return SecItemUpdate(query(account) as CFDictionary, changes as CFDictionary) == errSecSuccess
     }
 
     static func get(_ account: String) -> String? {
@@ -274,7 +322,7 @@ extension BandKey {
         var order: [String] = []
         var groups: [String: [BandKey]] = [:]
         for key in keys {
-            let id = key.macSuffix ?? key.name.trimmingCharacters(in: .whitespaces).lowercased()
+            let id = key.mac.flatMap(address) ?? key.name.trimmingCharacters(in: .whitespaces).lowercased()
             if groups[id] == nil { order.append(id) }
             groups[id, default: []].append(key)
         }

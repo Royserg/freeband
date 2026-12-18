@@ -9,6 +9,9 @@ struct BandTarget {
     let macSuffix: String?
     /// Candidate auth keys, tried in order until the band's HMAC matches.
     let keys: [Data]
+    var appDeviceID: String? = nil
+    var pairedPeripheral: UUID? = nil
+    var selectedPeripheral: UUID? = nil
 }
 
 /// The diagnostics log. Only the screen that shows it watches it.
@@ -30,13 +33,24 @@ final class BandLog: ObservableObject {
 /// Stay connected (`hold`, docs/STAY-CONNECTED.md) is the exception: a held session stays open
 /// whenever no other session runs, so the band can reach the phone (Find Phone). It never touches
 /// `phase`, `lastOutcome` or `onFinish`; other sessions pause it and it comes back after them.
+///
+/// A Mac app starts its sessions through `startMac` and `pairMac` (docs/BIND.md section 11): the
+/// band is the peripheral the user picked in a scanner, found again by its CoreBluetooth identifier.
 final class BandLink: NSObject, ObservableObject {
     /// `send` authenticates, sends the given protobuf commands encrypted, then lets go.
     /// `hold` is the held session; it starts only through `hold(_:)`.
     enum Purpose: Equatable {
         case check, sync, live, send([Data]), hold
+        case watchFace(WatchFaceInstall)
         /// Asks the band how it would pair (docs/BIND.md step 1) and stops there.
         case bindProbe
+        /// An explicit pairing, local or Xiaomi-authorized.
+        case pair
+
+        var face: WatchFaceInstall? {
+            if case .watchFace(let face) = self { return face }
+            return nil
+        }
 
         var label: String {
             switch self {
@@ -44,8 +58,10 @@ final class BandLink: NSObject, ObservableObject {
             case .sync: return "sync"
             case .live: return "live"
             case .send: return "send"
+            case .watchFace: return "watch face"
             case .hold: return "hold"
             case .bindProbe: return "bind probe"
+            case .pair: return "pair"
             }
         }
     }
@@ -85,14 +101,33 @@ final class BandLink: NSObject, ObservableObject {
         case notFound
         /// No answer before authentication completed.
         case timeout
+        case watchFace(String)
         case disconnected
-        case connectFailed
+        case connectFailed(bluetoothCode: Int?)
+        case transferNotFound
+        case transferMismatch
         /// The band exposes neither FE95/005E/005F (V2) nor FE95/0051/0052/0053 (V1).
         case channelUnavailable
         /// Turning on notifications (005E, or the V1 characteristics) failed.
         case channelRefused
         /// The session ended (stopped) before the band was read.
         case notRead
+
+        // Mac sessions (docs/BIND.md section 11). Their sentences are not in the iOS string catalog.
+        /// The peripheral did not connect in time. Why is not known: a timeout is not a refusal.
+        case connectTimeout
+        /// A session that logs in was started without a 16-byte key.
+        case noKey
+        /// The band answered the login with NO_BOUND: it does not recognize this Mac. A band that
+        /// stayed paired with its phone gave this answer (docs/BIND.md section 6), so it says neither
+        /// that the band has no pairing nor that the key is wrong.
+        case notBound
+        /// The band refused the login: its account error code, or nil for `confirm_result` false.
+        case loginRejected(code: UInt64?)
+        /// A local bind that the band refused or that stopped before the band had the proof.
+        case pairingFailed
+        /// A probe or a local bind that ended without the band's answer: what the band kept is not known.
+        case pairingInconclusive
 
         var code: String {
             switch self {
@@ -104,11 +139,20 @@ final class BandLink: NSObject, ObservableObject {
             case .wrongKey: return "wrong_key"
             case .notFound: return "not_found"
             case .timeout: return "timeout"
+            case .watchFace: return "watch_face"
             case .disconnected: return "disconnected"
-            case .connectFailed: return "connect_failed"
+            case .connectFailed(let number): return number.map { "connect_failed_cb_\($0)" } ?? "connect_failed"
+            case .transferNotFound: return "transfer_not_found"
+            case .transferMismatch: return "transfer_mismatch"
             case .channelUnavailable: return "channel_unavailable"
             case .channelRefused: return "channel_refused"
             case .notRead: return "not_read"
+            case .connectTimeout: return "connect_timeout"
+            case .noKey: return "no_key"
+            case .notBound: return "not_bound"
+            case .loginRejected: return "login_rejected"
+            case .pairingFailed: return "pairing_failed"
+            case .pairingInconclusive: return "pairing_inconclusive"
             }
         }
 
@@ -122,12 +166,52 @@ final class BandLink: NSObject, ObservableObject {
             case .wrongKey: return String(localized: "The key doesn't match this band. Sync the band in Mi Fitness, then read the key again.")
             case .notFound: return String(localized: "Band not found. Make sure it's on your wrist, nearby and charged.")
             case .timeout: return String(localized: "The band didn't answer. Close Mi Fitness and try again.")
+            case .watchFace(let reason): return reason
             case .disconnected: return String(localized: "The connection dropped. Bring the band closer and try again.")
-            case .connectFailed: return String(localized: "Couldn't connect to the band. Turn Bluetooth off and on, then try again.")
+            case .transferNotFound:
+                return String(localized: "The selected band is no longer visible. Disconnect the Mac and reopen Connect new phone on the band.")
+            case .transferMismatch:
+                return String(localized: "The Bluetooth identity changed. Stop and scan the band again.")
+            case .connectFailed(let number):
+                let advice: String
+                switch number.flatMap(CBError.Code.init(rawValue:)) {
+                case .peerRemovedPairingInformation:
+                    #if os(iOS)
+                    advice = String(localized: "The band removed its old Bluetooth pairing. In iPhone Settings → Bluetooth, tap ⓘ beside this band and Forget This Device. Then scan again. Do not reset the band.")
+                    #else
+                    advice = "The band removed its Bluetooth pairing. Forget its old entry in System Settings → Bluetooth, then scan again."
+                    #endif
+                case .connectionLimitReached:
+                    advice = String(localized: "Bluetooth connection limit reached. Disconnect other devices and try again.")
+                case .unknownDevice:
+                    advice = String(localized: "The system no longer recognizes this Bluetooth device. Stop and scan the band again.")
+                case .encryptionTimedOut:
+                    advice = String(localized: "Bluetooth encryption timed out. Keep the band awake and approve any system pairing prompt.")
+                case .tooManyLEPairedDevices:
+                    advice = String(localized: "The system has reached its Bluetooth pairing limit. Check paired devices in Bluetooth settings.")
+                default:
+                    advice = String(localized: "Bluetooth could not open the connection. Disconnect other devices from the band and keep it awake.")
+                }
+                return number.map { "CBError \($0) · \(advice)" } ?? advice
             case .channelUnavailable: return String(localized: "This band doesn't offer the Bluetooth channel Freeband uses.")
             case .channelRefused: return String(localized: "The band didn't open its data channel. Try again.")
             case .notRead: return String(localized: "Couldn't read the band.")
+            case .connectTimeout: return "The connection to the band did not open in time. This does not say why. Keep the band close and awake, then try again."
+            case .noKey: return "No 16-byte key was given for this band. Import the key of its pairing, or pair the band with this Mac."
+            case .notBound: return "The band does not recognize this device (NO_BOUND). It may still be paired with another device."
+            case .loginRejected(let code):
+                return "The band refused the login\(code.map { " (account error \($0))" } ?? ""). The key may be from an earlier pairing: read the key again."
+            case .pairingFailed: return "The pairing was not made."
+            case .pairingInconclusive: return "The band did not answer. What it kept is not known."
             }
+        }
+
+        static func connectionFailure(_ error: Error?, disconnected: Bool = false) -> LinkError {
+            let system = error as NSError?
+            let code = system?.domain == CBErrorDomain ? system?.code : nil
+            if disconnected, code != CBError.Code.peerRemovedPairingInformation.rawValue,
+               code != CBError.Code.encryptionTimedOut.rawValue { return .disconnected }
+            return .connectFailed(bluetoothCode: code)
         }
 
         static func bluetooth(_ state: CBManagerState) -> LinkError {
@@ -231,9 +315,18 @@ final class BandLink: NSObject, ObservableObject {
     var canAcknowledge: ((UUID, String) -> Bool)?
     /// A health monitoring setting as the band returned it (MiMonitoring).
     var onMonitoring: ((UUID, MiMonitoring.Setting, Data) -> Void)?
+    /// A Mac's probe or pairing in words for the user: what the band offers, what to do on the
+    /// band, why it stopped, and whether the end is a success, a refusal or inconclusive.
+    @Published private(set) var macPairingStatus: String = ""
+    /// A local bind the band confirmed (docs/BIND.md step 8), and nothing less. The app stores the
+    /// key and the app device id; a later `startMac` logs in with them.
+    var onMacBound: ((UUID, MiBind.Bound) -> Void)?
 
     /// Activity files fetched / requested in this sync.
     @Published private(set) var fileProgress: (done: Int, total: Int)?
+    @Published private(set) var faceProgress: (status: String, percent: Int)?
+    private var faceSession: WatchFaceSession?
+    private var faceDeadline: DispatchSourceTimer?
 
     private var central: CBCentralManager!
     private var target: BandTarget?
@@ -296,6 +389,21 @@ final class BandLink: NSObject, ObservableObject {
     /// The command being handled, so a reply nobody handles can be logged with its bytes.
     private var lastCommandBody = Data()
 
+    /// What a session started through `startMac` or `pairMac` carries; nil on every other session.
+    private struct MacSession {
+        let appDeviceID: String?
+        /// The probe or the pairing; nil for a session that logs in.
+        var bind: MacBind?
+        var server: ServerChannel?
+    }
+    private var mac: MacSession?
+    /// This connection completed a login. `authed` outlives a sync's reconnect; this does not.
+    private var loggedIn = false
+    private var connectedOnce = false
+    /// The current connection is up (`didConnect` came); false again for every new connection.
+    private var linkUp = false
+    private var macBindTimer = 0
+
     /// `restoresState`: let iOS relaunch the app for the held session's Bluetooth events. Needs the
     /// `bluetooth-central` background mode, and one such manager per process.
     init(restoresState: Bool = false) {
@@ -308,7 +416,7 @@ final class BandLink: NSObject, ObservableObject {
 
     /// Starts a session. A held session gives way (it comes back when this one ends).
     func start(_ target: BandTarget, purpose: Purpose) {
-        guard !phase.isBusy, purpose != .hold else { return }
+        guard !phase.isBusy, purpose != .hold, purpose != .pair else { return }
         var delay: TimeInterval = 0
         if active, self.purpose == .hold {
             endHold()
@@ -345,15 +453,16 @@ final class BandLink: NSObject, ObservableObject {
     func stopFindPhone() {
         guard active, authed else { return }
         let command = MiAuth.findPhoneStopCommand()
-        note("→ find phone: stop \(Self.hexPrefix(command))")
+        note("→ find phone: stop \(hex(command))")
         sendCommand(command, encrypted: true)
     }
 
-    private func begin(_ target: BandTarget, _ purpose: Purpose, delay: TimeInterval = 0) {
+    private func begin(_ target: BandTarget, _ purpose: Purpose, delay: TimeInterval = 0, mac: MacSession? = nil) {
         run += 1
         let thisRun = run
         self.target = target
         self.purpose = purpose
+        self.mac = mac
         bandID = target.id
         if purpose != .hold {
             // A held session leaves what the screens show as it was.
@@ -366,24 +475,31 @@ final class BandLink: NSObject, ObservableObject {
         authed = false
         finishing = false
         realtimeOn = false
+        connectedOnce = false
+        macBindTimer += 1
         keyIndex = 0
         fileStage = .idle
         todayIDs = []
         fileQueue = []
         currentFile = nil
         fileProgress = nil
+        faceProgress = nil
         receivedFiles = []
         requestedFiles = []
         fileListMissing = false
         factoryDumps = []
         active = true
-        note("— \(purpose.label): \(target.name), \(target.keys.count) key(s)")
+        note("— \(mac == nil ? "" : "mac ")\(purpose.label): \(target.name), \(target.keys.count) key(s)")
 
         // A held session's time limit starts when it connects: it may wait for the band (locate).
         if purpose != .hold {
             after(25, thisRun) { [weak self] in
-                guard let self, self.active, !self.authed else { return }
-                self.fail(.timeout)
+                guard let self, self.active, !self.authed, self.mac?.bind?.isUnderway != true,
+                      self.mac?.server?.ready != true else { return }
+                if self.stage == .searching, self.mac?.server?.transferAddress != nil {
+                    return self.fail(.transferNotFound)
+                }
+                self.fail(self.mac != nil && !self.connectedOnce ? .connectTimeout : .timeout)
             }
         }
 
@@ -411,7 +527,172 @@ final class BandLink: NSObject, ObservableObject {
     func stop() {
         guard active, purpose != .hold else { return }
         note("stopped by user")
-        finish()
+        if purpose.face != nil {
+            fail(.watchFace(String(localized: "Transfer stopped. Check the watch face on the band.")))
+        } else if mac?.server != nil {
+            fail(.notRead)
+        } else if mac?.bind != nil {
+            macBind { $0.cancelled() }
+        } else {
+            finish()
+        }
+    }
+
+    // MARK: Mac (docs/BIND.md section 11)
+
+    /// A session from a Mac with the peripheral the user picked in the scanner. The link asks its
+    /// own central for that CoreBluetooth identifier, again at every reconnect, and reports it as
+    /// the band id; it matches no name and no address. `keys` may be empty only for `.bindProbe`,
+    /// which writes step 1 of a bind and stops. `appDeviceID` is the one a local bind stored with
+    /// the key, nil for a key from the vendor app.
+    func startMac(_ peripheralID: UUID, keys: [Data], appDeviceID: String?, purpose: Purpose) {
+        guard !phase.isBusy, !active, purpose != .hold, purpose != .pair else { return }
+        if purpose == .bindProbe {
+            guard let probe = MacBind(mode: .probe, config: MacBind.probeConfig) else { return }
+            macPairingStatus = MacBind.connecting
+            begin(Self.macTarget(peripheralID, keys: []), purpose, mac: MacSession(appDeviceID: nil, bind: probe))
+            return
+        }
+        guard !keys.isEmpty, keys.allSatisfy({ $0.count == 16 }) else { return refuseMac(peripheralID, .noKey) }
+        let appDeviceID = appDeviceID.flatMap { $0.isEmpty ? nil : $0 }
+        begin(Self.macTarget(peripheralID, keys: keys), purpose, mac: MacSession(appDeviceID: appDeviceID, bind: nil))
+    }
+
+    /// A local bind from a Mac, for when the user asks to pair: goes on only if the band offers
+    /// local mode, tells the user through `macPairingStatus` what to do on the band, and calls
+    /// `onMacBound` once the band confirms the last step. The session then ends; the user connects
+    /// again with the stored key. `stop()` cancels.
+    func pairMac(_ peripheralID: UUID, config: MiBind.Config, expectedAddress: String? = nil) {
+        guard !phase.isBusy, !active else { return }
+        guard var bind = MacBind(mode: .pair, config: config) else {
+            macPairingStatus = MacBind.invalidConfig
+            return refuseMac(peripheralID, .pairingFailed)
+        }
+        bind.expectedAddress = expectedAddress
+        macPairingStatus = MacBind.connecting
+        begin(Self.macTarget(peripheralID, keys: []), .pair, mac: MacSession(appDeviceID: nil, bind: bind))
+    }
+
+    /// One request at a time on a V2 account channel. The owner handles Xiaomi, not BandLink.
+    final class ServerChannel {
+        fileprivate(set) var ready = false
+        let transferAddress: String?
+        let progress: (String) -> Void
+        fileprivate var pending: (id: UInt64, bytes: Data, reply: CheckedContinuation<PBMessage, Error>)?
+        fileprivate let interrupted: (LinkError) -> Void
+
+        init(transferAddress: String?, progress: @escaping (String) -> Void, interrupted: @escaping (LinkError) -> Void) {
+            self.transferAddress = transferAddress
+            self.progress = progress
+            self.interrupted = interrupted
+        }
+
+        enum Match { case ignore, changed, connect }
+
+        static func match(selected: UUID, expected: String, found: UUID, advertised: String?, connectable: Bool) -> Match {
+            guard connectable else { return .ignore }
+            guard selected == found else { return advertised == expected ? .changed : .ignore }
+            if let advertised, advertised != expected { return .changed }
+            return .connect
+        }
+    }
+
+    @MainActor
+    func exchange(_ channel: ServerChannel, band: UUID, command: Data) async throws -> PBMessage {
+        try Task.checkCancellation()
+        guard let message = PBMessage(command), message.varints[1] == MiBind.commandType,
+              let id = message.varints[2], [16, 17, 18, 19, 25].contains(id),
+              channel.pending == nil else { throw LinkError.pairingFailed }
+        if channel.ready {
+            guard active, linkUp, mac?.server === channel, target?.id == band else { throw LinkError.disconnected }
+        } else {
+            guard !active, !phase.isBusy else { throw LinkError.channelUnavailable }
+        }
+        return try await withCheckedThrowingContinuation { continuation in
+            channel.pending = (id, command, continuation)
+            if channel.ready {
+                sendServerRequest()
+            } else {
+                begin(Self.macTarget(band, keys: []), .pair,
+                      mac: MacSession(appDeviceID: nil, server: channel))
+            }
+        }
+    }
+
+    private func sendServerRequest() {
+        guard let request = mac?.server?.pending else { return }
+        macBindTimer += 1
+        let token = macBindTimer
+        sendCommand(request.bytes, encrypted: false)
+        after(request.id == 19 || request.id == 16 ? MacBind.userWait : MacBind.verifyWait, run) { [weak self] in
+            guard let self, self.macBindTimer == token, self.mac?.server?.pending != nil else { return }
+            self.fail(.timeout)
+        }
+    }
+
+    func close(_ channel: ServerChannel) {
+        guard mac?.server === channel else { return }
+        mac?.server = nil
+        channel.pending?.reply.resume(throwing: CancellationError())
+        channel.pending = nil
+        release()
+        resetConnection()
+        stage = .idle
+    }
+
+    /// The name is a fixed word: the band's own name ends with part of its address.
+    private static func macTarget(_ peripheralID: UUID, keys: [Data]) -> BandTarget {
+        BandTarget(id: peripheralID, name: "band", mac: nil, macSuffix: nil, keys: keys)
+    }
+
+    /// A Mac request that cannot start: reported like a failed session, with nothing sent.
+    private func refuseMac(_ peripheralID: UUID, _ error: LinkError) {
+        bandID = peripheralID
+        note("mac: not started, \(error.code)")
+        phase = .failed(error.message)
+        lastOutcome = .failed(error)
+        onFinish?(peripheralID, .failed(error))
+    }
+
+    private func locateMac() {
+        guard let id = target?.id, let known = central.retrievePeripherals(withIdentifiers: [id]).first else {
+            fail(.notFound)
+            return
+        }
+        note("the system knows the peripheral, connecting")
+        connect(known)
+    }
+
+    /// A Mac session takes delegate calls only from the peripheral it connected, and only while
+    /// that connection is up: a call still on its way from an earlier connection or from another
+    /// band is dropped. An iOS session is never stale here; its own guards apply.
+    private func isStale(_ p: CBPeripheral) -> Bool {
+        mac != nil && !(p === peripheral && linkUp)
+    }
+
+    /// Whether a value or a notification state is for this connection's subscription. A new
+    /// connection has new characteristic objects, so a Mac session wants the very object.
+    private func isSubscribed(_ characteristic: CBCharacteristic, _ known: CBCharacteristic?) -> Bool {
+        mac == nil || characteristic === known
+    }
+
+    /// Runs one step of the probe or pairing and does what it says: status, writes, the wait for
+    /// the band's next reply, the key, the end.
+    private func macBind(_ step: (inout MacBind) -> MacBind.Output?) {
+        guard active, var bind = mac?.bind, let out = step(&bind) else { return }
+        mac?.bind = bind
+        macPairingStatus = out.status
+        note("pairing: \(out.status)")
+        for command in out.writes { sendCommand(command, encrypted: false) }
+        if let bound = out.bound, let id = target?.id { onMacBound?(id, bound) }
+        macBindTimer += 1
+        guard bind.outcome == nil else { return finish() }
+        guard let wait = out.wait else { return }
+        let token = macBindTimer
+        after(wait, run) { [weak self] in
+            guard let self, self.macBindTimer == token else { return }
+            self.macBind { $0.timedOut() }
+        }
     }
 
     // MARK: held session (docs/STAY-CONNECTED.md section 4)
@@ -491,6 +772,25 @@ final class BandLink: NSObject, ObservableObject {
     private func locate(_ thisRun: Int) {
         guard run == thisRun, active else { return }
         stage = .searching
+        if let channel = mac?.server, channel.transferAddress != nil, let target {
+            if let current = central.retrieveConnectedPeripherals(withServices: [Self.fe95]).first(where: { $0.identifier == target.id }) {
+                connect(current)
+            } else {
+                channel.progress(String(localized: "Looking for the selected band again. Keep Connect new phone open and disconnect the Mac."))
+                central.scanForPeripherals(withServices: nil)
+            }
+            return
+        }
+        if mac != nil { return locateMac() }
+        if let id = target?.selectedPeripheral {
+            guard let paired = central.retrievePeripherals(withIdentifiers: [id]).first else { return fail(.notFound) }
+            connect(paired)
+            return
+        }
+        if let id = target?.pairedPeripheral, let paired = central.retrievePeripherals(withIdentifiers: [id]).first {
+            connect(paired)
+            return
+        }
         let connected = central.retrieveConnectedPeripherals(withServices: [Self.fe95])
         if let match = connected.first(where: { nameMatches($0.name) }) {
             note("connected in iOS: \(match.name ?? "?")")
@@ -530,7 +830,8 @@ final class BandLink: NSObject, ObservableObject {
         peripheral = p
         p.delegate = self
         stage = .connecting
-        if let id = target?.id {
+        mac?.server?.progress(String(localized: "Opening the Bluetooth connection…"))
+        if mac == nil, let id = target?.id {
             UserDefaults.standard.set(p.identifier.uuidString, forKey: "peripheral.\(id.uuidString)")
         }
         central.connect(p, options: nil)
@@ -590,14 +891,30 @@ final class BandLink: NSObject, ObservableObject {
         _ = nonce.withUnsafeMutableBytes { SecRandomCopyBytes(kSecRandomDefault, 16, $0.baseAddress!) }
         phoneNonce = nonce
         note("→ auth 1/2")
-        sendCommand(MiAuth.nonceCommand(phoneNonce: nonce), encrypted: false)
+        sendCommand(MiAuth.nonceCommand(phoneNonce: nonce, appDeviceID: mac?.appDeviceID ?? target?.appDeviceID), encrypted: false)
     }
 
     private func didAuthenticate() {
         authed = true
+        loggedIn = true
+        if let target, let selected = target.selectedPeripheral, selected == peripheral?.identifier {
+            UserDefaults.standard.set(selected.uuidString, forKey: "pairedPeripheral.\(target.id.uuidString)")
+        }
         if let id = target?.id { onIdentified?(id, keyIndex, peripheral?.name) }
-        // Every session keeps the band's clock and time zone right (Mi Fitness may be gone) and
-        // reads what the band is and how it is worn.
+        if purpose.face != nil {
+            stage = .reading
+            faceSession = WatchFaceSession()
+            let deadline = DispatchSource.makeTimerSource(queue: .main)
+            deadline.setEventHandler { [weak self] in
+                guard let self, let session = self.faceSession else { return }
+                self.fail(.watchFace(session.status + " " + String(localized: "The band did not confirm the watch face in time. Check the band.")))
+            }
+            faceDeadline = deadline
+            deadline.activate()
+            sendFaceAction(.command(MiAuth.systemGet(2)))
+            return
+        }
+        // Ordinary sessions keep the clock and time zone right and read how the band is worn.
         sendCommand(MiAuth.clockCommand(is24Hour: MiAuth.phoneUses24Hour), encrypted: true)
         sendCommand(MiAuth.systemGet(2), encrypted: true)
         sendCommand(MiAuth.systemGet(78), encrypted: true)
@@ -653,6 +970,28 @@ final class BandLink: NSObject, ObservableObject {
     private func handle(_ command: PBMessage) {
         let type = command.varints[1] ?? 0
         let subtype = command.varints[2] ?? 0
+        if type == MiAuth.commandTypeAuth {
+            switch MacLogin.classify(command, keysDerived: keys != nil, loggedIn: loggedIn) {
+            case .challenge:
+                break
+            case .confirmed(let explicit):
+                note(explicit ? "login confirmed by the band" : "login accepted; the band's reply carried no result")
+            case .failed(let error):
+                return fail(error)
+            case .ignored:
+                note("← \(type)/\(subtype) not expected now, not read")
+                return
+            }
+        }
+        if let face = purpose.face, type != MiAuth.commandTypeAuth {
+            guard loggedIn, !finishing, type == 2 || type == 4 || type == 22 else { return }
+            let action = faceSession?.receive(command, face: face)
+            if let action {
+                note("← watch face \(type)/\(subtype)")
+                sendFaceAction(action)
+            }
+            return
+        }
         switch (type, subtype) {
         case (MiAuth.commandTypeAuth, MiAuth.subtypeNonce):
             guard let verify = command.message(3)?.message(31),
@@ -684,7 +1023,7 @@ final class BandLink: NSObject, ObservableObject {
             didAuthenticate()
 
         case (2, 1):
-            note("← 2/1 battery \(Self.hexPrefix(lastCommandBody))")
+            note("← 2/1 battery \(hex(lastCommandBody))")
             if let charging = MiAuth.batteryCharging(command) {
                 deviceState = MiAuth.DeviceState(charging: charging, worn: deviceState?.worn ?? true, asleep: deviceState?.asleep ?? false)
             }
@@ -696,7 +1035,7 @@ final class BandLink: NSObject, ObservableObject {
         case (8, 47):
             guard let live = MiAuth.liveStats(command) else { return }
             // The first of a session whole: fields 3 and 5 are read on AstroBox's names only.
-            if stats == nil { note("← 8/47 live \(Self.hexPrefix(lastCommandBody))") }
+            if stats == nil { note("← 8/47 live \(hex(lastCommandBody))") }
             stats = live
             emit(.live(live))
             switch purpose {
@@ -718,7 +1057,7 @@ final class BandLink: NSObject, ObservableObject {
             let plan = ActivitySyncPlan.make(
                 today: todayIDs, past: past, now: Date(),
                 storedAt: { file in id.flatMap { self.storedActivityFile?($0, file.hex) } },
-                mayAcknowledge: { file in id.flatMap { self.canAcknowledge?($0, file.hex) } ?? false })
+                mayAcknowledge: { file in self.mac == nil && (id.flatMap { self.canAcknowledge?($0, file.hex) } ?? false) })
             for file in plan.acknowledge { sendCommand(MiAuth.activityAckCommand(file.data), encrypted: true) }
             if !plan.acknowledge.isEmpty { note("→ acknowledged \(plan.acknowledge.count) stored file(s); the band deletes them") }
             let listed = Set(todayIDs + past).count
@@ -741,7 +1080,7 @@ final class BandLink: NSObject, ObservableObject {
 
         case (2, 78), (2, 79):
             // Logged whole until the fields are settled: a Band 10 Pro on the wrist read as charging.
-            note("← 2/\(subtype) state \(Self.hexPrefix(lastCommandBody))")
+            note("← 2/\(subtype) state \(hex(lastCommandBody))")
             if let change = MiAuth.deviceStateChange(command) {
                 deviceState = MiAuth.DeviceState(charging: change.charging ?? deviceState?.charging ?? false,
                                                  worn: change.worn ?? deviceState?.worn ?? true,
@@ -758,15 +1097,15 @@ final class BandLink: NSObject, ObservableObject {
             // sync, so one log line per file name.
             let name = command.message(15)?.message(3)?.blobs[1].map { String(decoding: $0, as: UTF8.self) }
             let label = name.map { "\"\($0)\"" } ?? "fields \(command.fieldNumbers)"
-            if factoryDumps.insert(label).inserted { note("← 13/2 factory file dump \(label), not used") }
+            if factoryDumps.insert(label).inserted { note("← 13/2 factory file dump \(mac == nil ? label : "(name not logged)"), not used") }
 
         case (8, 8), (8, 10), (8, 14):
             // The bytes are logged whole: the first reads on a new band show what it really sends.
             guard let setting = MiMonitoring.Setting(rawValue: subtype), let body = MiMonitoring.reply(command, setting) else {
-                note("← 8/\(subtype) without its setting: \(Self.hexPrefix(lastCommandBody))")
+                note("← 8/\(subtype) without its setting: \(hex(lastCommandBody))")
                 return
             }
-            note("← 8/\(subtype) setting \(Self.hexPrefix(body, limit: 64))")
+            note("← 8/\(subtype) setting \(hex(body, limit: 64))")
             if let id = target?.id { onMonitoring?(id, setting, body) }
 
         case (8, 9), (8, 11), (8, 15):
@@ -775,7 +1114,7 @@ final class BandLink: NSObject, ObservableObject {
         case (2, 17):
             // Find Phone from the band (docs/STAY-CONNECTED.md section 1).
             guard let ring = MiAuth.findPhoneRequest(command) else { return }
-            note("← find phone: \(ring ? "ring" : "stop") \(Self.hexPrefix(lastCommandBody))")
+            note("← find phone: \(ring ? "ring" : "stop") \(hex(lastCommandBody))")
             if let id = target?.id { onFindPhone?(id, ring) }
 
         case (16, 3) where phoneLocation?() != nil:
@@ -795,8 +1134,37 @@ final class BandLink: NSObject, ObservableObject {
             if let what = known["\(type)/\(subtype)"] {
                 note("← \(type)/\(subtype) \(what) (not answered)")
             } else {
-                note("← \(type)/\(subtype) not handled: \(Self.hexPrefix(lastCommandBody, limit: 240))")
+                note("← \(type)/\(subtype) not handled: \(hex(lastCommandBody, limit: 240))")
             }
+        }
+    }
+
+    // MARK: watch faces
+
+    private func sendFaceAction(_ action: MiWatchFace.Action) {
+        guard active, !finishing, loggedIn, transport == .v2, keys != nil else { return }
+        faceSession?.sending(action, sequence: seq)
+        switch action {
+        case .command(let command):
+            sendCommand(command, encrypted: true)
+        case .upload(let payload):
+            send(MiFrame.encode(kind: MiFrame.kindData, seq: seq, payload: payload))
+            seq &+= 1
+        case .failed(let reason):
+            return fail(.watchFace(reason))
+        case .done:
+            return finish()
+        }
+        updateFaceProgress()
+    }
+
+    private func updateFaceProgress() {
+        guard let session = faceSession else { return }
+        faceDeadline?.schedule(deadline: .now() + .seconds(session.timeout))
+        let percent = min(100, Int(100 * session.progress))
+        let status = session.status
+        if faceProgress?.percent != percent || faceProgress?.status != status {
+            faceProgress = (status, percent)
         }
     }
 
@@ -833,11 +1201,11 @@ final class BandLink: NSObject, ObservableObject {
             guard let self, self.fileToken == token, self.fileStage == .fetching, let file = self.currentFile else { return }
             if !self.currentRetried {
                 self.currentRetried = true
-                self.note("file \(file.hex) did not answer, retrying")
+                self.note("file \(self.logID(file)) did not answer, retrying")
                 self.requestCurrentFile()
                 return
             }
-            self.note("file \(file.hex) skipped")
+            self.note("file \(self.logID(file)) skipped")
             self.advanceFileProgress()
             if self.fileQueue.isEmpty {
                 self.fetchNextFile()
@@ -849,7 +1217,7 @@ final class BandLink: NSObject, ObservableObject {
     }
 
     private func receiveActivityChunk(_ packet: Data) {
-        guard fileStage == .fetching, let file = currentFile else { return }
+        guard mac == nil || loggedIn, fileStage == .fetching, let file = currentFile else { return }
         switch assembler.add(packet) {
         case .needMore:
             armFileTimer()
@@ -859,7 +1227,7 @@ final class BandLink: NSObject, ObservableObject {
             // so file the data under that id (as Gadgetbridge does), not under the one awaited;
             // that one is still owed, so its timer restarts.
             let got = ActivityFileID(data.prefix(7)) ?? file
-            note("← file \(got.hex), \(data.count) bytes")
+            note("← file \(logID(got)), \(data.count) bytes")
             let queued = fileQueue.contains(got)
             fileQueue.removeAll { $0 == got }
             if receivedFiles.insert(got).inserted, let id = target?.id {
@@ -869,13 +1237,13 @@ final class BandLink: NSObject, ObservableObject {
             if got == file {
                 fetchNextFile()
             } else {
-                note("← file \(got.hex) arrived while waiting for \(file.hex)")
+                note("← file \(logID(got)) arrived while waiting for \(logID(file))")
                 assembler = ActivityAssembler()
                 armFileTimer()
             }
         case .failed(let reason):
             fileToken += 1
-            note("file \(file.hex) corrupt: \(reason)")
+            note("file \(logID(file)) corrupt: \(reason)")
             advanceFileProgress()
             fetchNextFile()
         }
@@ -948,7 +1316,7 @@ final class BandLink: NSObject, ObservableObject {
         let thisRun = run
         after(0.4, thisRun) { [weak self] in
             guard let self else { return }
-            let outcome: Outcome = self.authed || self.bindProbeAnswered ? self.completion() : .failed(.notRead)
+            let outcome: Outcome = self.mac?.bind?.outcome ?? (self.authed || self.bindProbeAnswered ? self.completion() : .failed(.notRead))
             self.release()
             switch outcome {
             case .complete: self.stage = .done
@@ -965,6 +1333,9 @@ final class BandLink: NSObject, ObservableObject {
     /// An authenticated session: complete unless it was a sync whose file list never came or
     /// whose files did not all arrive (skipped, corrupt, or cut off by the time limit or a stop).
     private func completion() -> Outcome {
+        if purpose.face != nil, faceSession?.confirmed != true {
+            return .failed(.watchFace(String(localized: "The band did not confirm the watch face.")))
+        }
         guard purpose == .sync else { return .complete }
         if fileListMissing || fileStage == .idle || fileStage == .listingToday || fileStage == .listingPast {
             return .partial(String(localized: "Couldn't get the file list. Records come with the next sync.", comment: "Partial sync"))
@@ -978,7 +1349,22 @@ final class BandLink: NSObject, ObservableObject {
     }
 
     private func fail(_ error: LinkError) {
-        guard active else { return }
+        guard active, !finishing else { return }
+        var error = error
+        if let server = mac?.server {
+            mac?.server = nil
+            server.pending?.reply.resume(throwing: error)
+            server.pending = nil
+            resetConnection()
+            if server.ready { server.interrupted(error) }
+        }
+        if var bind = mac?.bind, let out = bind.interrupted(by: error) {
+            mac?.bind = bind
+            macPairingStatus = out.status
+            if case .failed(let ended)? = bind.outcome { error = ended }
+        } else if mac != nil, error == .notBound {
+            macPairingStatus = error.message
+        }
         note("error: \(error.code)")
         if purpose == .hold {
             holdFailed(error)
@@ -1000,6 +1386,9 @@ final class BandLink: NSObject, ObservableObject {
     /// Hands the channel back to Mi Fitness.
     private func release() {
         active = false
+        faceDeadline?.cancel()
+        faceDeadline = nil
+        faceSession = nil
         pendingStart = nil
         writeQueue = []
         if central.isScanning { central.stopScan() }
@@ -1032,6 +1421,8 @@ final class BandLink: NSObject, ObservableObject {
         v1Characteristics = [:]
         v1Channels = [:]
         sliceTimers = [:]
+        loggedIn = false
+        linkUp = false
     }
 
     // MARK: frames
@@ -1075,13 +1466,37 @@ final class BandLink: NSObject, ObservableObject {
         guard active else { return }
         buffer.append(contentsOf: chunk)
         for packet in MiFrame.drain(&buffer) {
+            guard active else { return }
             switch packet.kind {
             case MiFrame.kindSessionConfig:
-                if purpose == .bindProbe { startBindProbe() } else if phoneNonce.isEmpty { startAuth() }
+                if let server = mac?.server {
+                    if !server.ready {
+                        server.ready = true
+                        server.progress(String(localized: "Waiting for the band. Approve the Bluetooth request if asked."))
+                        sendServerRequest()
+                    }
+                } else if mac?.bind != nil {
+                    macBind { $0.start() }
+                } else if purpose == .bindProbe {
+                    startBindProbe()
+                } else if phoneNonce.isEmpty {
+                    startAuth()
+                }
             case MiFrame.kindData:
                 send(MiFrame.encode(kind: MiFrame.kindAck, seq: packet.seq, payload: Data()))
                 decode(packet)
+            case MiFrame.kindAck:
+                guard !finishing, faceSession?.pendingSequence == packet.seq else { continue }
+                if let next = faceSession?.acknowledge(packet.seq) {
+                    sendFaceAction(next)
+                } else {
+                    note("watch face: last part acknowledged, waiting for 4/5")
+                    updateFaceProgress()
+                }
             case MiFrame.kindNack:
+                if faceSession != nil {
+                    return fail(.watchFace(String(localized: "The band rejected a Bluetooth frame. Check the watch face on the band.")))
+                }
                 // The NACK carries the seq the device expects next: resend what was sent from there
                 // on, as Gadgetbridge's SPP path does (XiaomiSppProtocolV2.onNack; its BLE path only logs).
                 let resend = MiFrame.resendSeqs(next: seq, nack: packet.seq)
@@ -1115,7 +1530,27 @@ final class BandLink: NSObject, ObservableObject {
     /// One protobuf Command from the band, over either channel.
     private func handleCommandBytes(_ body: Data) {
         guard let command = PBMessage(body) else { return }
+        if let server = mac?.server {
+            guard server.ready, let request = server.pending, command.varints[1] == MiBind.commandType,
+                  command.varints[2] == request.id else { return }
+            server.pending = nil
+            macBindTimer += 1
+            request.reply.resume(returning: command)
+            return
+        }
         lastCommandBody = body
+        if let mac {
+            let type = command.varints[1] ?? 0
+            if mac.bind != nil {
+                // Not logged in: a probe or a pairing reads the band's bind replies and nothing else.
+                if type == MiBind.commandType { macBind { $0.receive(body) } }
+                return
+            }
+            guard MacLogin.mayProcess(type: type, loggedIn: loggedIn) else {
+                note("← \(type)/\(command.varints[2] ?? 0) before the login, not read")
+                return
+            }
+        }
         if purpose == .bindProbe, command.varints[1] == 1 { return bindProbeReply(body) }
         if purpose == .hold, authed {
             // What the band sends on its own while the session is idle (docs/STAY-CONNECTED.md section 6).
@@ -1123,7 +1558,7 @@ final class BandLink: NSObject, ObservableObject {
         }
         if command.varints[1] == 2, command.varints[2] == 110 {
             // Unknown everywhere (docs/CAPABILITIES.md §16); keep the bytes for decoding later.
-            note("← 2/110 \(body.count) bytes: \(body.map { String(format: "%02x", $0) }.joined())")
+            note("← 2/110 \(body.count) bytes" + (mac == nil ? ": \(body.map { String(format: "%02x", $0) }.joined())" : ""))
         }
         handle(command)
     }
@@ -1139,7 +1574,7 @@ final class BandLink: NSObject, ObservableObject {
         let out = step(&channel)
         v1Channels[uuid] = channel
         for value in out.writes {
-            if !authed { note("→ \(uuid.uuidString) \(Self.hexPrefix(value))") }
+            if !authed { note("→ \(uuid.uuidString) \(hex(value))") }
             writeQueue.append((value, characteristic))
         }
         pump()
@@ -1192,6 +1627,16 @@ final class BandLink: NSObject, ObservableObject {
         return data.count > limit ? "\(shown)… (\(data.count) bytes)" : shown
     }
 
+    /// Bytes for the log. A Mac session logs how many there are, never which (docs/BIND.md section 11.3).
+    private func hex(_ data: Data, limit: Int = 48) -> String {
+        mac == nil ? Self.hexPrefix(data, limit: limit) : "(\(data.count) bytes)"
+    }
+
+    /// A file's id for the log. It carries the time of the record, so a Mac session leaves it out.
+    private func logID(_ file: ActivityFileID) -> String {
+        mac == nil ? file.hex : "(id not logged)"
+    }
+
     // MARK: helpers
 
     private func after(_ seconds: TimeInterval, _ thisRun: Int, _ work: @escaping () -> Void) {
@@ -1229,6 +1674,241 @@ final class BandLink: NSObject, ObservableObject {
     }
 }
 
+// MARK: - Mac: login replies and the bind, without I/O (docs/BIND.md section 11)
+
+extension BandLink {
+    /// What a Mac session makes of the band's replies to a login (docs/BIND.md sections 6 and 11.3).
+    enum MacLogin {
+        static let errorNotBound: UInt64 = 4
+
+        enum Reply: Equatable {
+            /// Subtype 26 with the band's random and proof: step 3 comes next.
+            case challenge
+            /// Subtype 27 accepted. `explicit` is false when the reply carried no result at all.
+            case confirmed(explicit: Bool)
+            case failed(LinkError)
+            /// Not a reply this connection waits for.
+            case ignored
+        }
+
+        static func classify(_ command: PBMessage, keysDerived: Bool, loggedIn: Bool) -> Reply {
+            guard command.varints[1] == MiAuth.commandTypeAuth, let subtype = command.varints[2],
+                  subtype == MiAuth.subtypeNonce || subtype == MiAuth.subtypeAuth, !loggedIn else { return .ignored }
+            let account = command.message(3)
+            if let code = account?.varints[3], code != 0 {
+                return .failed(code == errorNotBound ? .notBound : .loginRejected(code: code))
+            }
+            if subtype == MiAuth.subtypeNonce {
+                guard let verify = account?.message(31), verify.blobs[1] != nil, verify.blobs[2] != nil else {
+                    return .failed(.bandHeldByMiFitness)
+                }
+                return .challenge
+            }
+            guard keysDerived else { return .ignored }
+            guard let result = account?.message(33)?.varints[1] else { return .confirmed(explicit: false) }
+            return result != 0 ? .confirmed(explicit: true) : .failed(.loginRejected(code: nil))
+        }
+
+        /// Until a connection's login is confirmed, only account commands are read.
+        static func mayProcess(type: UInt64, loggedIn: Bool) -> Bool {
+            loggedIn || type == MiAuth.commandTypeAuth
+        }
+    }
+
+    /// A probe or a local bind from a Mac: `MiBind.Machine` plus what a session needs around it
+    /// (docs/BIND.md sections 11.4 and 11.5): the words for the user, how long to wait for the
+    /// band, and how the attempt ended. A status never carries the band's address, serial, id or key.
+    struct MacBind {
+        enum Mode { case probe, pair }
+
+        struct Output {
+            /// Plaintext commands to write, in order.
+            var writes: [Data] = []
+            var status: String
+            /// Seconds to wait for the band's next reply.
+            var wait: TimeInterval?
+            /// Only with the band's confirmation of the last step.
+            var bound: MiBind.Bound?
+        }
+
+        static let probeConfig = MiBind.Config(userID: "freeband-probe", appDeviceID: "freeband-probe", deviceName: "")
+        static let connecting = "Connecting to the band…"
+        static let invalidConfig = "The pairing did not start: the user id and the app device id must each be 1 to 64 bytes."
+        static let oobCode: UInt64 = 2
+        /// The vendor app's waits for steps 2, 6 and 8, and for step 4 (docs/BIND.md section 4).
+        static let replyWait: TimeInterval = 15
+        static let verifyWait: TimeInterval = 20
+        /// For steps 4 and 6 when the band wants its button or a code.
+        static let userWait: TimeInterval = 30
+
+        let mode: Mode
+        var expectedAddress: String?
+        private var machine: MiBind.Machine
+        /// Phone commands written: 1 after step 1, 2 after step 3, 3 after step 5, 4 after step 7.
+        private(set) var sent = 0
+        /// How it ended; nil while it runs.
+        private(set) var outcome: Outcome?
+
+        init(mode: Mode, machine: MiBind.Machine) {
+            self.mode = mode
+            self.machine = machine
+        }
+
+        init?(mode: Mode, config: MiBind.Config) {
+            guard let machine = MiBind.Machine(config: config) else { return nil }
+            self.init(mode: mode, machine: machine)
+        }
+
+        /// Step 1 is out and the end is open: the bind's own waits apply.
+        var isUnderway: Bool { sent > 0 && outcome == nil }
+
+        private var needsUser: Bool {
+            [Self.oobCode, MiBind.oobButton].contains(machine.info?.oobMode ?? 0)
+        }
+
+        mutating func start() -> Output? {
+            guard sent == 0, outcome == nil else { return nil }
+            sent = 1
+            return Output(writes: [machine.start()], status: "Asking the band how it pairs…", wait: Self.replyWait)
+        }
+
+        /// One plaintext account command from the band. nil: not a reply the bind waits for.
+        mutating func receive(_ command: Data) -> Output? {
+            guard isUnderway else { return nil }
+            switch machine.receive(command) {
+            case .ignored:
+                return nil
+            case .send(let next, let confirmOnBand):
+                if sent == 1, let expectedAddress, machine.info.flatMap({ BandKey.address($0.mac) }) != expectedAddress {
+                    return end(.failed(.pairingFailed), "The Bluetooth address does not match. Check the band and scan again.")
+                }
+                let oob = machine.info?.oobMode ?? 0
+                guard mode == .pair else {
+                    return end(.complete, "Probe: the band offers local pairing (APP_LOCAL), \(Self.confirmation(oob)). The probe sent nothing more.")
+                }
+                sent += 1
+                switch sent {
+                case 2:
+                    return Output(writes: [next], status: "The band offers local pairing. \(prompt(oob))",
+                                  wait: needsUser ? Self.userWait : Self.verifyWait)
+                case 3:
+                    let status = confirmOnBand ? "Keys exchanged. Confirm the pairing on the band if it still asks."
+                        : "Keys exchanged. Waiting for the band to confirm…"
+                    return Output(writes: [next], status: status, wait: needsUser ? Self.userWait : Self.replyWait)
+                default:
+                    return Output(writes: [next], status: "The band confirmed. Finishing…", wait: Self.replyWait)
+                }
+            case .bound(let bound):
+                outcome = .complete
+                return Output(status: "Paired with the band. Connect again to log in with the new key.", bound: bound)
+            case .failed(let failure, let tellBand):
+                let reason = Self.explain(failure)
+                guard mode == .pair else {
+                    if case .unexpectedReply = failure { return end(.failed(.pairingInconclusive), "Inconclusive: \(reason)") }
+                    return end(.complete, "Probe: \(reason)")
+                }
+                return end(.failed(.pairingFailed), "\(reason) No key was saved.", writes: [tellBand].compactMap { $0 })
+            }
+        }
+
+        mutating func timedOut() -> Output? {
+            guard isUnderway else { return nil }
+            return stop("The band did not answer in time.", early: .failed(mode == .probe ? .pairingInconclusive : .pairingFailed))
+        }
+
+        /// The user gave up. Nothing is written: the sources have no packet for that (docs/BIND.md section 11.5).
+        mutating func cancelled() -> Output? {
+            guard outcome == nil else { return nil }
+            return stop("Stopped by the user.", early: .failed(.notRead))
+        }
+
+        /// The link failed under the bind.
+        mutating func interrupted(by error: LinkError) -> Output? {
+            guard outcome == nil else { return nil }
+            return stop(sent == 0 ? error.message : "The connection ended (\(error.code)).", early: .failed(error))
+        }
+
+        mutating func unsupportedChannel() -> Output? {
+            guard outcome == nil else { return nil }
+            return end(.failed(.channelUnavailable),
+                       "This band uses the older channel (V1). Local pairing is written for V2 bands; no pairing command was sent.")
+        }
+
+        /// An end without the band's word. Once step 5 is out the band has this Mac's proof, so what
+        /// it kept is not known: `early` holds only before that.
+        private mutating func stop(_ reason: String, early: Outcome) -> Output {
+            switch (mode, sent) {
+            case (_, 0):
+                return end(early, "\(reason) No pairing command was sent.")
+            case (.probe, _):
+                return end(early, "Inconclusive: \(reason) The band did not say how it pairs.")
+            case (.pair, 1), (.pair, 2):
+                return end(early, "\(reason) The band did not get this Mac's proof, so no pairing was made. No key was saved.")
+            case (.pair, 3):
+                return end(.failed(.pairingInconclusive),
+                           "Inconclusive: \(reason) The band has this Mac's proof but did not confirm. No key was saved. Look at the band: if it shows no new pairing, pair again.")
+            case (.pair, _):
+                return end(.failed(.pairingInconclusive),
+                           "Inconclusive: \(reason) The last step was sent and the band's answer did not arrive. The band may have kept a pairing whose key this Mac does not have. No key was saved.")
+            }
+        }
+
+        private mutating func end(_ outcome: Outcome, _ status: String, writes: [Data] = []) -> Output {
+            self.outcome = outcome
+            return Output(writes: writes, status: status)
+        }
+
+        private func prompt(_ oob: UInt64) -> String {
+            switch oob {
+            case MiBind.oobButton: return "Confirm the pairing on the band now."
+            case Self.oobCode:
+                return machine.config.dynamicCode.isEmpty
+                    ? "The band uses a code and none was entered: trying without one, as the vendor app does."
+                    : "The band uses a code: using the one that was entered."
+            default: return "Exchanging keys…"
+            }
+        }
+
+        private static func confirmation(_ oob: UInt64) -> String {
+            switch oob {
+            case MiBind.oobButton: return "confirmed with a button on the band (BUTTON_CONFIRM)"
+            case oobCode: return "confirmed with a code (DYNAMIC_CODE)"
+            default: return "with no confirmation step (NO_OOB)"
+            }
+        }
+
+        static func explain(_ failure: MiBind.Failure) -> String {
+            switch failure {
+            case .alreadyBound:
+                return "The band is already paired with a phone or an app (HAVE_BOUND). Freeband does not unpair or reset a band: use the key of that pairing."
+            case .serverBindRequired:
+                return "The band requires Xiaomi’s server (SERVER_PSK). Choose Pair with Xiaomi for first setup, or use an existing pairing key."
+            case .unsupportedVerifyMode(let mode):
+                return "The band asks for a way to pair that Freeband does not know (verify mode \(mode))."
+            case .unsupportedOOB(let mode):
+                return mode == 1 ? "The band wants two numbers compared (NUMERIC_COMPARISON), which Freeband cannot do."
+                    : "The band asks for a confirmation that Freeband does not know (mode \(mode))."
+            case .rejectedOnBand:
+                return "The pairing was declined on the band, or the band's prompt ran out."
+            case .bandProofMismatch:
+                return "The band's proof did not match. If the band shows a code, enter it and pair again."
+            case .unexpectedReply(let step):
+                return "The band's answer to command \(step) was not understood."
+            case .band(let code, let step):
+                switch code {
+                case 5: return "The band answered command \(step) with SERVER_ERROR (account error 5). That alone does not show that the band needs the vendor's server."
+                case MiBind.errorVerify: return "The band did not accept the proof (VERIFY_ERROR). If the band shows a code, enter it and pair again."
+                case 8: return "The band was in the middle of another pairing (STATE_NOT_MATCH). Connect again and start over."
+                case 10: return "Too many devices are connected to the band (CONNECTION_REACH_LIMIT). Disconnect one and try again."
+                default:
+                    let names: [UInt64: String] = [0: "NO_ERROR", 2: "INFO_MISSING", 3: "INVALID_PARAM", 4: "NO_BOUND", 9: "USER_CHANGED", 100: "UNKNOWN"]
+                    return "The band refused command \(step) (\(names[code] ?? "a code Freeband does not know"), account error \(code))."
+                }
+            }
+        }
+    }
+}
+
 extension BandLink: CBCentralManagerDelegate {
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
         bluetooth = central.state
@@ -1253,8 +1933,18 @@ extension BandLink: CBCentralManagerDelegate {
 
     func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral,
                         advertisementData: [String: Any], rssi RSSI: NSNumber) {
-        guard stage == .searching, let target else { return }
+        guard active, stage == .searching, let target else { return }
         let serviceData = advertisementData[CBAdvertisementDataServiceDataKey] as? [CBUUID: Data]
+        if let expected = mac?.server?.transferAddress {
+            let connectable = (advertisementData[CBAdvertisementDataIsConnectable] as? NSNumber)?.boolValue != false
+            let address = serviceData?[Self.fe95].flatMap(Self.beaconMAC)
+            switch ServerChannel.match(selected: target.id, expected: expected, found: peripheral.identifier,
+                                       advertised: address, connectable: connectable) {
+            case .ignore: return
+            case .changed: return fail(.transferMismatch)
+            case .connect: return connect(peripheral)
+            }
+        }
         let advertisedName = advertisementData[CBAdvertisementDataLocalNameKey] as? String ?? peripheral.name
         var match = nameMatches(advertisedName)
         if !match, let beacon = serviceData?[Self.fe95], let mac = Self.beaconMAC(beacon),
@@ -1269,6 +1959,9 @@ extension BandLink: CBCentralManagerDelegate {
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
         guard active, peripheral == self.peripheral else { return }
         note("connected")
+        connectedOnce = true
+        linkUp = true
+        mac?.server?.progress(String(localized: "Bluetooth connected. Opening the band’s pairing channel…"))
         if purpose == .hold {
             // The held session's time limit, from the connection (begin explains why).
             let thisRun = run
@@ -1282,18 +1975,20 @@ extension BandLink: CBCentralManagerDelegate {
 
     func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
         guard active, peripheral == self.peripheral else { return }
-        fail(.connectFailed)
+        fail(.connectionFailure(error))
     }
 
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
-        guard active, peripheral == self.peripheral else { return }
-        fail(.disconnected)
+        // A failed connect comes through didFailToConnect, so a disconnect before this connection
+        // was up belongs to an earlier one.
+        guard active, peripheral == self.peripheral, !isStale(peripheral) else { return }
+        fail(.connectionFailure(error, disconnected: true))
     }
 }
 
 extension BandLink: CBPeripheralDelegate {
     func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
-        guard active else { return }
+        guard active, !isStale(peripheral) else { return }
         guard let service = peripheral.services?.first(where: { $0.uuid == Self.fe95 }) else {
             fail(.channelUnavailable)
             return
@@ -1303,7 +1998,7 @@ extension BandLink: CBPeripheralDelegate {
     }
 
     func peripheral(_ peripheral: CBPeripheral, didDiscoverCharacteristicsFor service: CBService, error: Error?) {
-        guard active else { return }
+        guard active, !isStale(peripheral) else { return }
         let found = service.characteristics ?? []
         if let error { note("FE95 characteristics: \(error.localizedDescription)") }
         if !authed {
@@ -1320,6 +2015,9 @@ extension BandLink: CBPeripheralDelegate {
             peripheral.setNotifyValue(true, for: rx)
             return
         }
+        if purpose.face != nil {
+            return fail(.watchFace(String(localized: "Watch faces require a Band 10 Pro with Bluetooth V2.")))
+        }
         // No V2: the older V1 channel, with notifications on 0051/0052/0053, and 0055 when the band
         // has it (docs/BLE-V1.md section 4).
         guard Self.v1UUIDs.allSatisfy({ uuid in found.contains { $0.uuid == uuid } }) else {
@@ -1327,6 +2025,11 @@ extension BandLink: CBPeripheralDelegate {
             return
         }
         transport = .v1
+        if mac?.server != nil { return fail(.channelUnavailable) }
+        if mac?.bind != nil {
+            macBind { $0.unsupportedChannel() }
+            return
+        }
         if purpose == .bindProbe {
             note("bind probe: this band uses the older channel (V1); the probe is written for V2 bands")
             finish()
@@ -1343,10 +2046,10 @@ extension BandLink: CBPeripheralDelegate {
     }
 
     func peripheral(_ peripheral: CBPeripheral, didUpdateNotificationStateFor characteristic: CBCharacteristic, error: Error?) {
-        guard active else { return }
+        guard active, !isStale(peripheral) else { return }
         switch transport {
         case .v2:
-            guard characteristic.uuid == Self.rxUUID else { return }
+            guard characteristic.uuid == Self.rxUUID, isSubscribed(characteristic, rx) else { return }
             if error != nil {
                 fail(.channelRefused)
             } else if characteristic.isNotifying, keys == nil {
@@ -1354,7 +2057,7 @@ extension BandLink: CBPeripheralDelegate {
                 startSession()
             }
         case .v1:
-            guard v1Characteristics[characteristic.uuid] != nil else { return }
+            guard let known = v1Characteristics[characteristic.uuid], isSubscribed(characteristic, known) else { return }
             if let error {
                 note("\(characteristic.uuid.uuidString) notifications refused: \(error.localizedDescription)")
                 guard characteristic.uuid == Self.v1Upload else {
@@ -1374,19 +2077,20 @@ extension BandLink: CBPeripheralDelegate {
     }
 
     func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
-        guard let value = characteristic.value else { return }
+        guard !isStale(peripheral), let value = characteristic.value else { return }
         switch transport {
         case .v2:
-            if characteristic.uuid == Self.rxUUID { receive(value) }
+            if characteristic.uuid == Self.rxUUID, isSubscribed(characteristic, rx) { receive(value) }
         case .v1:
-            guard active, v1Characteristics[characteristic.uuid] != nil else { return }
+            guard active, let known = v1Characteristics[characteristic.uuid], isSubscribed(characteristic, known) else { return }
             // Every value until the watch accepts the login, to debug the handshake.
-            if !authed { note("← \(characteristic.uuid.uuidString) \(Self.hexPrefix(value))") }
+            if !authed { note("← \(characteristic.uuid.uuidString) \(hex(value))") }
             v1Step(characteristic.uuid) { $0.receive(value) }
         }
     }
 
     func peripheralIsReady(toSendWriteWithoutResponse peripheral: CBPeripheral) {
+        guard !isStale(peripheral) else { return }
         pump()
     }
 }

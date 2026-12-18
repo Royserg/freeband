@@ -692,6 +692,12 @@ Tür kodları [KOD] `X/services/XiaomiDataUploadService.java:47-50`, [AB] `ABC/d
   - **Yükleme:** 13.1 altyapısı, kullanıcı `.bin`/`.mwz` dosyasını Dosyalar'dan seçer (`UIDocumentPickerViewController`). Kadran kaynağı ve telif kullanıcıya ait. Yanlış model için yapılmış kadranı bantın reddetmesi beklenir (`code 0`) [TAHMİN].
 - **Efor / risk:** liste/değiştir/sil S / düşük; yükleme M (13.1'in üstüne) / orta.
 
+#### 13.2.1 Freeband: Band 10 Pro için yerel kadran oturumu
+
+- [ÖLÇÜM] Kullanıcının bildirdiği model `M2552B1`, sürüm `3.201.026`. [WEB] [Band Face Pack](https://github.com/hassan-xsf/band-face-pack/blob/main/INSTALL.md) ve [M2552B1 cihaz raporu](https://github.com/atc1441/MiBand10-BES2700iMP-BEST1503-Hacking/issues/3) global modeli `miwear.watch.p67gl` / `p67gl` olarak tanımlıyor. [KOD] §14, `wear_system.proto:224-230`: girişten sonra `2/2` ile alınan model (4) ve ürün (5) esas; kullanıcının değiştirebildiği ad veya `Band.family` değil. [TAHMİN] Bu sürümde hangi alanın dolu geldiği cihazda sınanmalı. Tanınmayan cihazda dosya göndermiyoruz.
+- [KOD] [AstroBox SAR](https://github.com/AstralSightStudios/AstroBox-NG-Module-Core/blob/main/src/device/xiaomi/sar/mod.rs#L876-L908) `:876–908` ACK numarasının kendisini de onaylanmış sayar. `findings.md:151–158`, `MiProtocol.swift:9–40,54–61`: veri ve komut çerçeveleri aynı 8 bitlik sırayı kullanır. Kadran oturumunda aynı anda yalnız bir veri çerçevesi bekler; her dilim için kendi sıra numaralı ACK'i gerekir. BLE yazımının tamamlanması ACK değil. NACK, kopma, zaman aşımı veya durdurma yüklemeyi keser; sonraki oturum eski dilimden devam etmez.
+- [TAHMİN] Deneme: V2'de açıkça **Apply** seçilince yeni oturum aç, modeli denetle, §13.2 akışını uygula. `4/0` ile aynı kimliğin etkin olduğu görülmeden başarı gösterme. Önce bir kadran, sonra aynı kadranı tekrar seçerek dosya göndermeden etkinleştirmeyi dene. Ekran açıkken saat değişimini ve banttan eski kadrana dönüşü doğrula. Yalnız aşama, hata kodu ve sürüm bilgisi paylaşılmalı.
+
 ### 13.3 Hızlı uygulamalar (RPK)
 
 - **Ne yapar:** Bantta çalışan Vela "quick app"leri listeler, yükler, siler, başlatır; telefondaki uygulamayla mesajlaşmalarını sağlar (bölüm 16.2).

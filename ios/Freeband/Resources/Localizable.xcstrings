@@ -1233,16 +1233,6 @@
         }
       }
     },
-    "Couldn't connect to the band. Turn Bluetooth off and on, then try again.": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Banda bağlanılamadı. Bluetooth'u kapatıp aç, sonra tekrar dene."
-          }
-        }
-      }
-    },
     "Couldn't export: %@": {
       "localizations": {
         "tr": {
@@ -6925,6 +6915,1456 @@
           "stringUnit": {
             "state": "translated",
             "value": "Yatmadan önceki akşama göre düşmedi; %10 ve üstü düşüş olağandır."
+          }
+        }
+      }
+    },
+    "Scan the code on your band or find it with Bluetooth. No Mi Fitness folder needed.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bilekliğindeki kodu tara veya Bluetooth ile bul. Mi Fitness klasörü gerekmez."
+          }
+        }
+      }
+    },
+    "Your health data stays on this iPhone. Some bands need Xiaomi sign-in for setup.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sağlık verilerin bu iPhone’da kalır. Bazı bilekliklerin kurulumu için Xiaomi hesabına giriş gerekir."
+          }
+        }
+      }
+    },
+    "Already paired on your Mac? Choose Use existing pairing. Don’t reset the band.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac’inle zaten eşleştirdin mi? Mevcut eşleştirmeyi kullan’ı seç. Bilekliği sıfırlama."
+          }
+        }
+      }
+    },
+    "Disconnect other apps and devices from the band. Keep it on your wrist and close to this iPhone.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bilekliğin diğer uygulama ve cihazlarla bağlantısını kes. Bileğinde ve bu iPhone’a yakın tut."
+          }
+        }
+      }
+    },
+    "Scan your band, find it with Bluetooth or use an existing pairing.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bilekliğini tara, Bluetooth ile bul veya mevcut eşleştirmeyi kullan."
+          }
+        }
+      }
+    },
+    "Scan band QR code": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bilekliğin QR kodunu tara"
+          }
+        }
+      }
+    },
+    "Camera unavailable. Allow camera access in Settings or find your band with Bluetooth.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kamera kullanılamıyor. Ayarlar’dan kamera izni ver veya bilekliğini Bluetooth ile bul."
+          }
+        }
+      }
+    },
+    "Find with Bluetooth": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bluetooth ile bul"
+          }
+        }
+      }
+    },
+    "Point the camera at the setup code on your band.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kamerayı bilekliğindeki kurulum koduna doğrult."
+          }
+        }
+      }
+    },
+    "Import from Mi Fitness": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mi Fitness’tan aktar"
+          }
+        }
+      }
+    },
+    "Leave demo mode to add a real band.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gerçek bir bileklik eklemek için demo modundan çık."
+          }
+        }
+      }
+    },
+    "Add your band": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bilekliğini ekle"
+          }
+        }
+      }
+    },
+    "Already paired?": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zaten eşleştirdin mi?"
+          }
+        }
+      }
+    },
+    "Use the same Xiaomi account and region as on your Mac. This only retrieves the existing key. It does not pair again.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac’indeki Xiaomi hesabını ve bölgeyi seç. Yalnızca mevcut anahtar alınır. Yeniden eşleştirme yapılmaz."
+          }
+        }
+      }
+    },
+    "Use existing pairing": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mevcut eşleştirmeyi kullan"
+          }
+        }
+      }
+    },
+    "Xiaomi band": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xiaomi bileklik"
+          }
+        }
+      }
+    },
+    "Nearby bands": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yakındaki bileklikler"
+          }
+        }
+      }
+    },
+    "Scanned ID: %@": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taranan kimlik: %@"
+          }
+        }
+      }
+    },
+    "Select your band. If it hides its address, Freeband checks it during setup.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bilekliğini seç. Adresini gizliyorsa Freeband kurulum sırasında kontrol eder."
+          }
+        }
+      }
+    },
+    "This QR code has no supported band address. Choose your band by Bluetooth instead.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu QR kodunda desteklenen bir bileklik adresi yok. Bilekliğini Bluetooth ile seç."
+          }
+        }
+      }
+    },
+    "Search again": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tekrar ara"
+          }
+        }
+      }
+    },
+    "New or reset band": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yeni veya sıfırlanmış bileklik"
+          }
+        }
+      }
+    },
+    "Pair with Xiaomi": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xiaomi ile eşleştir"
+          }
+        }
+      }
+    },
+    "Band 10 Pro requires Xiaomi authorization for first setup. Other bands may support offline pairing.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Band 10 Pro ilk kurulumda Xiaomi onayı ister. Diğer bileklikler çevrimdışı eşleştirmeyi destekleyebilir."
+          }
+        }
+      }
+    },
+    "Pair offline": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Çevrimdışı eşleştir"
+          }
+        }
+      }
+    },
+    "Wait for the current band session to finish.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Devam eden bileklik oturumunun bitmesini bekle."
+          }
+        }
+      }
+    },
+    "Key saved on this iPhone. Connect to check that the band accepts it.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anahtar bu iPhone’a kaydedildi. Bilekliğin kabul edip etmediğini kontrol etmek için bağlan."
+          }
+        }
+      }
+    },
+    "Sign in with the same account and region you used to pair. Freeband reads your Xiaomi device list without changing the pairing. The band may still refuse a second device.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eşleştirmede kullandığın hesap ve bölgeyle giriş yap. Freeband, eşleştirmeyi değiştirmeden Xiaomi cihaz listeni okur. Bileklik ikinci bir cihazı reddedebilir."
+          }
+        }
+      }
+    },
+    "Xiaomi receives the band’s Bluetooth address, serial number, model and device ID to register it. Freeband then reads your device list.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kayıt için Xiaomi’ye bilekliğin Bluetooth adresi, seri numarası, modeli ve cihaz kimliği gönderilir. Freeband ardından cihaz listeni okur."
+          }
+        }
+      }
+    },
+    "I understand this can replace the current pairing and erase data on the band.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mevcut eşleştirmenin değişebileceğini ve bileklikteki verilerin silinebileceğini anlıyorum."
+          }
+        }
+      }
+    },
+    "Only the band key is kept in Keychain. Freeband does not send health history to Xiaomi.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anahtar Zinciri’nde yalnızca bileklik anahtarı tutulur. Freeband sağlık geçmişini Xiaomi’ye göndermez."
+          }
+        }
+      }
+    },
+    "Xiaomi account region": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xiaomi hesap bölgesi"
+          }
+        }
+      }
+    },
+    "Sign in to retrieve key": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anahtarı almak için giriş yap"
+          }
+        }
+      }
+    },
+    "Sign in and pair": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Giriş yap ve eşleştir"
+          }
+        }
+      }
+    },
+    "Open Xiaomi sign-in": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xiaomi girişini aç"
+          }
+        }
+      }
+    },
+    "Confirm only if the band shows the same number.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yalnızca bileklikte aynı sayı görünüyorsa onayla."
+          }
+        }
+      }
+    },
+    "Numbers match": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sayılar eşleşiyor"
+          }
+        }
+      }
+    },
+    "Save again": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tekrar kaydet"
+          }
+        }
+      }
+    },
+    "Discard unsaved key": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kaydedilmemiş anahtarı sil"
+          }
+        }
+      }
+    },
+    "Only for bands that offer local pairing. No account or internet connection is used.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yalnızca yerel eşleştirme sunan bileklikler içindir. Hesap veya internet bağlantısı kullanılmaz."
+          }
+        }
+      }
+    },
+    "Code on the band, if shown": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Varsa bileklikteki kod"
+          }
+        }
+      }
+    },
+    "Searching nearby… Keep your band awake and disconnect it from other devices.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yakında aranıyor… Bilekliğini uyanık tut ve diğer cihazlarla bağlantısını kes."
+          }
+        }
+      }
+    },
+    "Could not save the band. Unlock this iPhone and try saving again.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bileklik kaydedilemedi. Bu iPhone’un kilidini aç ve tekrar kaydetmeyi dene."
+          }
+        }
+      }
+    },
+    "Scan the band’s QR code or find it nearby. Then choose first setup or switch from another device.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bilekliğin QR kodunu tara veya yakında ara. Sonra ilk kurulumu ya da başka bir cihazdan geçişi seç."
+          }
+        }
+      }
+    },
+    "Scanning does not start pairing. Tap your band, then choose Switch to this iPhone if the band shows Connect new phone.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tarama eşleştirmeyi başlatmaz. Bilekliğine dokun. Bileklikte Yeni telefona bağlan yazıyorsa Bu iPhone’a geç’i seç."
+          }
+        }
+      }
+    },
+    "Switch to this iPhone": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu iPhone’a geç"
+          }
+        }
+      }
+    },
+    "For Connect new phone on the band. This may replace the Mac pairing.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bileklikteki Yeni telefona bağlan seçeneği içindir. Mac eşleştirmesinin yerini alabilir."
+          }
+        }
+      }
+    },
+    "Read the key without switching devices. This will not start pairing on the band.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cihaz değiştirmeden anahtarı oku. Bu işlem bileklikte eşleştirmeyi başlatmaz."
+          }
+        }
+      }
+    },
+    "Sign in and check account": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Giriş yap ve hesabı kontrol et"
+          }
+        }
+      }
+    },
+    "Use the same Xiaomi account and region as on the Mac. A new account will not work. Keep Connect new phone open on the band. After approval, choose the matching address to start pairing.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac’teki Xiaomi hesabını ve bölgeyi kullan. Yeni hesapla olmaz. Bileklikte Yeni telefona bağlan ekranı açık kalsın. Onaydan sonra eşleştirmeyi başlatmak için doğru adresi seç."
+          }
+        }
+      }
+    },
+    "Switching can stop the Mac from connecting. It does not add a second simultaneous connection.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geçişten sonra Mac bağlanamayabilir. Aynı anda iki bağlantı kurulmaz."
+          }
+        }
+      }
+    },
+    "Waiting for Xiaomi approval. If you only created an account or closed the page, reopen sign-in and approve this request. Return here after approval.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xiaomi onayı bekleniyor. Sadece hesap açtıysan veya sayfayı kapattıysan giriş ekranını tekrar açıp isteği onayla. Onaydan sonra buraya dön."
+          }
+        }
+      }
+    },
+    "Start transfer": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geçişi başlat"
+          }
+        }
+      }
+    },
+    "Back to setup": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kuruluma dön"
+          }
+        }
+      }
+    },
+    "Signed in. Checking this band in the original Xiaomi account…": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Giriş yapıldı. İlk Xiaomi hesabında bileklik aranıyor…"
+          }
+        }
+      }
+    },
+    "Keep Connect new phone open on the band. Disconnect the Mac. Tap the matching address to start Bluetooth pairing.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bileklikte Yeni telefona bağlan ekranı açık kalsın. Mac bağlantısını kes. Bluetooth eşleştirmesini başlatmak için doğru adrese dokun."
+          }
+        }
+      }
+    },
+    "The selected band is no longer visible. Disconnect the Mac and reopen Connect new phone on the band.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seçtiğin bileklik artık görünmüyor. Mac bağlantısını kes ve bileklikte Yeni telefona bağlan ekranını tekrar aç."
+          }
+        }
+      }
+    },
+    "The Bluetooth identity changed. Stop and scan the band again.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bluetooth kimliği değişti. İşlemi durdur ve bilekliği yeniden tara."
+          }
+        }
+      }
+    },
+    "The band removed its old Bluetooth pairing. In iPhone Settings → Bluetooth, tap ⓘ beside this band and Forget This Device. Then scan again. Do not reset the band.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bileklik eski Bluetooth eşleştirmesini sildi. iPhone’da Ayarlar → Bluetooth bölümünde bu bilekliğin yanındaki ⓘ simgesine, sonra Bu Aygıtı Unut’a dokun. Tekrar tara. Bilekliği sıfırlama."
+          }
+        }
+      }
+    },
+    "Bluetooth connection limit reached. Disconnect other devices and try again.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bluetooth bağlantı sınırına ulaşıldı. Diğer cihazların bağlantısını kes ve tekrar dene."
+          }
+        }
+      }
+    },
+    "The system no longer recognizes this Bluetooth device. Stop and scan the band again.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sistem artık bu Bluetooth cihazını tanımıyor. İşlemi durdur ve bilekliği tekrar tara."
+          }
+        }
+      }
+    },
+    "Bluetooth encryption timed out. Keep the band awake and approve any system pairing prompt.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bluetooth şifreleme süresi doldu. Bilekliği uyanık tut ve sistem eşleştirme isterse onayla."
+          }
+        }
+      }
+    },
+    "The system has reached its Bluetooth pairing limit. Check paired devices in Bluetooth settings.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sistem Bluetooth eşleştirme sınırına ulaştı. Bluetooth ayarlarında eşlenen cihazları kontrol et."
+          }
+        }
+      }
+    },
+    "Bluetooth could not open the connection. Disconnect other devices from the band and keep it awake.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bluetooth bağlantısı kurulamadı. Diğer cihazların bileklikle bağlantısını kes ve bilekliği uyanık tut."
+          }
+        }
+      }
+    },
+    "Looking for the selected band again. Keep Connect new phone open and disconnect the Mac.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seçtiğin bileklik tekrar aranıyor. Yeni telefona bağlan ekranını açık tut ve Mac bağlantısını kes."
+          }
+        }
+      }
+    },
+    "Opening the Bluetooth connection…": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bluetooth bağlantısı kuruluyor…"
+          }
+        }
+      }
+    },
+    "Waiting for the band. Approve the Bluetooth request if asked.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bileklik bekleniyor. Bluetooth isteği gelirse onayla."
+          }
+        }
+      }
+    },
+    "Bluetooth connected. Opening the band’s pairing channel…": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bluetooth bağlandı. Bilekliğin eşleştirme kanalı açılıyor…"
+          }
+        }
+      }
+    },
+    "No pairing command was sent. Tap Start transfer to scan again, or Stop to leave setup.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eşleştirme komutu gönderilmedi. Yeniden taramak için Geçişi başlat’a, kurulumdan çıkmak için Durdur’a dokun."
+          }
+        }
+      }
+    },
+    "This watch face file can't be used (%@). Update Freeband and try again.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu kadran dosyası kullanılamıyor (%@). Freeband'i güncelleyip tekrar dene."
+          }
+        }
+      }
+    },
+    "The band's answer was not understood (%@). Try again.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bandın cevabı anlaşılamadı (%@). Tekrar dene."
+          }
+        }
+      }
+    },
+    "The band refused the request (%@, status %lld). Try again.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant isteği reddetti (%1$@, durum %2$lld). Tekrar dene."
+          }
+        }
+      }
+    },
+    "The band answered for another transfer. Close Mi Fitness and try again.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant başka bir aktarım için cevap verdi. Mi Fitness'ı kapatıp tekrar dene."
+          }
+        }
+      }
+    },
+    "The band is busy. Wait a moment and try again.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant meşgul. Biraz bekleyip tekrar dene."
+          }
+        }
+      }
+    },
+    "The band has no room for this watch face. Delete a watch face on the band and try again.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bantta bu kadran için yer yok. Banttan bir kadran silip tekrar dene."
+          }
+        }
+      }
+    },
+    "The band's battery is too low to install a watch face. Charge the band and try again.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bandın pili kadran yüklemek için çok düşük. Bandı şarj edip tekrar dene."
+          }
+        }
+      }
+    },
+    "The band already has this watch face in the same or a newer version.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bantta bu kadranın aynı ya da daha yeni bir sürümü zaten var."
+          }
+        }
+      }
+    },
+    "This band does not accept this watch face.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu bant bu kadranı kabul etmiyor."
+          }
+        }
+      }
+    },
+    "The band has as many watch faces as it can keep. Delete one on the band and try again.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant tutabileceği kadar kadranla dolu. Banttan birini silip tekrar dene."
+          }
+        }
+      }
+    },
+    "The band is not ready for the watch face (status %lld). Try again.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant kadran için hazır değil (durum %lld). Tekrar dene."
+          }
+        }
+      }
+    },
+    "The band kept part of an earlier transfer, and Freeband can't continue one. Restart the band and try again.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant önceki bir aktarımın bir kısmını tutuyor ve Freeband yarım aktarımı sürdüremiyor. Bandı yeniden başlatıp tekrar dene."
+          }
+        }
+      }
+    },
+    "The band asked for a transfer mode Freeband doesn't have.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant, Freeband'de olmayan bir aktarım kipi istedi."
+          }
+        }
+      }
+    },
+    "The band received the watch face and rejected it as not valid.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant kadranı aldı ve geçersiz bularak reddetti."
+          }
+        }
+      }
+    },
+    "The band received the watch face but could not install it. Try again.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant kadranı aldı ama kuramadı. Tekrar dene."
+          }
+        }
+      }
+    },
+    "The band did not switch to the watch face. Choose it on the band, or try again.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant bu kadrana geçmedi. Kadranı banttan seç ya da tekrar dene."
+          }
+        }
+      }
+    },
+    "The band does not list the watch face. Try again.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant bu kadranı listelemiyor. Tekrar dene."
+          }
+        }
+      }
+    },
+    "The watch face is on the band but is not the active one. Choose it on the band, or try again.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kadran bantta ama etkin değil. Kadranı banttan seç ya da tekrar dene."
+          }
+        }
+      }
+    },
+    "Checking the band model…": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bileklik modeli kontrol ediliyor…"
+          }
+        }
+      }
+    },
+    "Checking the band’s watch faces…": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bileklikteki kadranlar kontrol ediliyor…"
+          }
+        }
+      }
+    },
+    "Preparing the transfer…": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktarım hazırlanıyor…"
+          }
+        }
+      }
+    },
+    "Sending the watch face…": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kadran gönderiliyor…"
+          }
+        }
+      }
+    },
+    "Waiting for the band to install the watch face…": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bilekliğin kadranı yüklemesi bekleniyor…"
+          }
+        }
+      }
+    },
+    "Switching the watch face…": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kadran değiştiriliyor…"
+          }
+        }
+      }
+    },
+    "Checking the active watch face…": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Etkin kadran kontrol ediliyor…"
+          }
+        }
+      }
+    },
+    "Could not verify a Band 10 Pro (M2552B1). No watch face was sent.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cihazın Band 10 Pro (M2552B1) olduğu doğrulanamadı. Kadran gönderilmedi."
+          }
+        }
+      }
+    },
+    "Transfer stopped. Check the watch face on the band.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktarım durduruldu. Bileklikteki kadranı kontrol et."
+          }
+        }
+      }
+    },
+    "The band did not confirm the watch face in time. Check the band.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bileklik kadranı zamanında doğrulamadı. Bilekliği kontrol et."
+          }
+        }
+      }
+    },
+    "The band did not confirm the watch face.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bileklik kadranı doğrulamadı."
+          }
+        }
+      }
+    },
+    "The band rejected a Bluetooth frame. Check the watch face on the band.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bileklik bir Bluetooth paketini reddetti. Bileklikteki kadranı kontrol et."
+          }
+        }
+      }
+    },
+    "Watch faces require a Band 10 Pro with Bluetooth V2.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kadranlar için Bluetooth V2 kullanan bir Band 10 Pro gerekir."
+          }
+        }
+      }
+    },
+    "Watch faces": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kadranlar"
+          }
+        }
+      }
+    },
+    "Pair this band before applying a watch face.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kadran uygulamadan önce bu bilekliği eşleştir."
+          }
+        }
+      }
+    },
+    "The band confirmed %@ is active.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bileklik, %@ kadranının etkin olduğunu doğruladı."
+          }
+        }
+      }
+    },
+    "Band 10 Pro · 336 × 480": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Band 10 Pro · 336 × 480"
+          }
+        }
+      }
+    },
+    "Preview only in demo mode.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demo modunda yalnızca önizleme yapılabilir."
+          }
+        }
+      }
+    },
+    "Apply %@": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ kadranını uygula"
+          }
+        }
+      }
+    },
+    "Apply %@ to the band?": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ kadranı bilekliğe uygulansın mı?"
+          }
+        }
+      }
+    },
+    "Apply": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uygula"
+          }
+        }
+      }
+    },
+    "Experimental. Freeband installs this face if needed and switches the clock. Keep the app open and the band close. No other face will be deleted.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deneysel. Freeband gerekirse bu kadranı yükler ve etkinleştirir. Uygulamayı açık, bilekliği yakında tut. Başka kadran silinmez."
+          }
+        }
+      }
+    },
+    "Steps, heart rate and battery are examples here. The watch face uses the band’s readings.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buradaki adım sayısı, nabız ve pil değerleri örnektir. Kadran, bandın kendi verilerini gösterir."
+          }
+        }
+      }
+    },
+    "My photos": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fotoğraflarım"
+          }
+        }
+      }
+    },
+    "Built-in": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hazır"
+          }
+        }
+      }
+    },
+    "Photo %@": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fotoğraf %@"
+          }
+        }
+      }
+    },
+    "Photo face": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fotoğraflı kadran"
+          }
+        }
+      }
+    },
+    "Edit a copy": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopyayı düzen"
+          }
+        }
+      }
+    },
+    "Save a copy": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopyayı kaydet"
+          }
+        }
+      }
+    },
+    "Remove from iPhone": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iPhone’dan kaldır"
+          }
+        }
+      }
+    },
+    "Remove this design?": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu tasarım kaldırılsın mı?"
+          }
+        }
+      }
+    },
+    "The photo in Photos and the copy on the band will stay.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fotoğraflar’daki resim ve bileklikteki kopya kalır."
+          }
+        }
+      }
+    },
+    "Use just a photo, or add a clock and readings.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yalnızca fotoğrafı kullan veya saat ve ölçüm değerleri ekle."
+          }
+        }
+      }
+    },
+    "Choose photo": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fotoğraf seç"
+          }
+        }
+      }
+    },
+    "Could not open saved designs.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kayıtlı tasarımlar açılamadı."
+          }
+        }
+      }
+    },
+    "Could not open this design.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu tasarım açılamadı."
+          }
+        }
+      }
+    },
+    "Could not load this photo. Choose another image.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu fotoğraf yüklenemedi. Başka bir resim seç."
+          }
+        }
+      }
+    },
+    "Could not remove this design.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu tasarım kaldırılamadı."
+          }
+        }
+      }
+    },
+    "Watch face preview": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kadran önizlemesi"
+          }
+        }
+      }
+    },
+    "Zoom": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yakınlaştırma"
+          }
+        }
+      }
+    },
+    "Drag the photo to frame it. Pinch to zoom.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fotoğrafı sürükleyerek konumlandır. İki parmakla yakınlaştır."
+          }
+        }
+      }
+    },
+    "Filter": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filtre"
+          }
+        }
+      }
+    },
+    "Widgets": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Araç takımları"
+          }
+        }
+      }
+    },
+    "Photo only": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yalnızca fotoğraf"
+          }
+        }
+      }
+    },
+    "Clock": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saat"
+          }
+        }
+      }
+    },
+    "Could not save this design. Check free space on your iPhone.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu tasarım kaydedilemedi. iPhone’daki boş alanı kontrol et."
+          }
+        }
+      }
+    },
+    "Could not render this photo.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu fotoğraf işlenemedi."
+          }
+        }
+      }
+    },
+    "Original": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Özgün"
+          }
+        }
+      }
+    },
+    "Grayscale": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gri tonlama"
+          }
+        }
+      }
+    },
+    "Pixel art": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Piksel sanatı"
+          }
+        }
+      }
+    },
+    "Top": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Üst"
+          }
+        }
+      }
+    },
+    "Middle": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Orta"
+          }
+        }
+      }
+    },
+    "Bottom": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alt"
+          }
+        }
+      }
+    },
+    "Drag a handle to move its widget.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taşımak için araç takımının tutamacını sürükle."
+          }
+        }
+      }
+    },
+    "Move up": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yukarı taşı"
+          }
+        }
+      }
+    },
+    "Move down": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aşağı taşı"
+          }
+        }
+      }
+    },
+    "Move left": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sola taşı"
+          }
+        }
+      }
+    },
+    "Move right": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sağa taşı"
           }
         }
       }

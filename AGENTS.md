@@ -48,6 +48,9 @@ cd ios && xcodegen generate && xcodebuild -project Freeband.xcodeproj -scheme Fr
 
 # an unsigned Release .ipa for SideStore/AltStore (restores the string catalogs afterwards)
 cd ios && sh tools/build-ipa.sh
+
+# the Mac app: its five harnesses (macos/tests), then macos/build/Freeband.app. No band, no Bluetooth, no Keychain.
+sh macos/test.sh
 ```
 
 No iOS simulator runtime installed? Typecheck the whole app with `xcrun --sdk iphonesimulator swiftc -typecheck -target arm64-apple-ios17.0-simulator -swift-version 5 -module-name Freeband $(find ios/Freeband -name "*.swift")`, and render a view to PNG through Mac Catalyst (`swiftc -target arm64-apple-ios17.0-macabi` with the iOSSupport frameworks and `ImageRenderer`) to look at a drawing.

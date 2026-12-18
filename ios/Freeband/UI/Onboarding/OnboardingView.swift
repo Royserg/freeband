@@ -9,6 +9,7 @@ struct OnboardingView: View {
     @EnvironmentObject private var session: AppSession
     @State private var step = 1
     @State private var added: [Band] = []
+    @State private var peripheral: UUID?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -18,8 +19,14 @@ struct OnboardingView: View {
             Group {
                 switch step {
                 case 1: WelcomeStep(next: { step = 2 }, demo: { session.setDemo(true) })
-                case 2: KeyImportStep { bands in added = bands; step = 3 }
-                default: ConnectStep(bands: added) { onboarded = true }
+                case 2:
+                    BandSetupView { bands, selected in
+                        added = bands
+                        peripheral = selected
+                        step = 3
+                    }
+                default:
+                    ConnectStep(bands: added, peripheral: peripheral, back: { step = 2 }) { onboarded = true }
                 }
             }
             .transition(.fbFade)
@@ -49,7 +56,7 @@ struct ProgressSegments: View {
     }
 }
 
-private struct StepTitle: View {
+struct StepTitle: View {
     let text: String
 
     var body: some View {
@@ -75,11 +82,11 @@ private struct WelcomeStep: View {
                     .padding(.vertical, FBSpace.m)
                     .accessibilityHidden(true)
                 StepTitle(text: String(localized: "Your band, only yours."))
-                Text("Freeband talks to your Xiaomi band or watch directly. No account: your data stays on this phone and only leaves it if you turn that on.")
+                Text("Scan the code on your band or find it with Bluetooth. No Mi Fitness folder needed.")
                     .textStyle(.body)
                     .foregroundStyle(.textBody)
                     .fixedSize(horizontal: false, vertical: true)
-                Text("Keep Mi Fitness. Freeband reads the band's key from it, and the band still needs it for updates now and then.")
+                Text("Your health data stays on this iPhone. Some bands need Xiaomi sign-in for setup.")
                     .textStyle(.body)
                     .foregroundStyle(.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -88,7 +95,7 @@ private struct WelcomeStep: View {
                         Image(systemName: "exclamationmark.triangle.fill")
                             .foregroundStyle(.low)
                             .accessibilityHidden(true)
-                        Text("Don't reset the band or remove it from Mi Fitness. Its key would change and Freeband couldn't connect.")
+                        Text("Already paired on your Mac? Choose Use existing pairing. Don’t reset the band.")
                             .textStyle(.body)
                             .foregroundStyle(.textPrimary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -106,6 +113,7 @@ private struct WelcomeStep: View {
             }
             .padding(.horizontal, FBSpace.gutter)
             .padding(.bottom, FBSpace.m)
+            .containerRelativeFrame(.horizontal, alignment: .leading)
         }
         .fbPinnedPrimary(String(localized: "Get started"), background: .canvas, action: next)
     }
@@ -176,6 +184,7 @@ struct KeyImportStep: View {
             }
             .padding(.horizontal, FBSpace.gutter)
             .padding(.bottom, FBSpace.m)
+            .containerRelativeFrame(.horizontal, alignment: .leading)
         }
         .fbPinnedPrimary(found.isEmpty ? String(localized: "Choose folder") : String(localized: "Continue"),
                          isEnabled: found.isEmpty || !chosen.isEmpty, background: .canvas) {
@@ -242,11 +251,20 @@ struct KeyImportStep: View {
 struct KeyImportSheet: View {
     var title = String(localized: "Add band")
     let done: ([Band]) -> Void
+    @State private var added: [Band] = []
+    @State private var peripheral: UUID?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             SheetHeader(title: title)
-            KeyImportStep(title: String(localized: "Get your band's key"), done: done)
+            if added.isEmpty {
+                BandSetupView { bands, selected in
+                    peripheral = selected
+                    added = bands
+                }
+            } else {
+                ConnectStep(bands: added, peripheral: peripheral, back: { added = [] }) { done(added) }
+            }
         }
         .fbSheet(.form)
     }
@@ -254,6 +272,8 @@ struct KeyImportSheet: View {
 
 private struct ConnectStep: View {
     let bands: [Band]
+    let peripheral: UUID?
+    let back: () -> Void
     let finish: () -> Void
 
     @EnvironmentObject private var model: AppModel
@@ -284,7 +304,7 @@ private struct ConnectStep: View {
                             .foregroundStyle(.textSecondary)
                     }
                 } else {
-                    Text("Close Mi Fitness from the app switcher and keep \(band?.shortName ?? String(localized: "the band")) on your wrist, close to the phone.")
+                    Text("Disconnect other apps and devices from the band. Keep it on your wrist and close to this iPhone.")
                         .textStyle(.body)
                         .foregroundStyle(.textBody)
                         .fixedSize(horizontal: false, vertical: true)
@@ -295,6 +315,7 @@ private struct ConnectStep: View {
             }
             .padding(.horizontal, FBSpace.gutter)
             .padding(.bottom, FBSpace.m)
+            .containerRelativeFrame(.horizontal, alignment: .leading)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: FBSpace.xs) {
@@ -304,10 +325,13 @@ private struct ConnectStep: View {
                     Button(tried ? String(localized: "Try again") : String(localized: "Connect")) {
                         guard let band else { return }
                         tried = true
-                        model.start(band, .check)
+                        model.start(band, .check, selectedPeripheral: peripheral)
                     }
                     .buttonStyle(.fbPrimary)
                     .disabled(link.phase.isBusy || band == nil)
+                    if tried && !link.phase.isBusy {
+                        Button("Back to setup", action: back).buttonStyle(.fbSecondary(fullWidth: true))
+                    }
                     Button(String(localized: "Skip for now"), action: finish)
                         .buttonStyle(.fbTertiary(fullWidth: true))
                 }

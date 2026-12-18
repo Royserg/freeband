@@ -70,7 +70,7 @@ private struct QuickActionStyle: ButtonStyle {
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .frame(width: column)
+            .frame(maxWidth: column)
             .contentShape(Rectangle())
             .fbStateAnimation(isOn)
             .fbStateAnimation(configuration.isPressed)

@@ -1,9 +1,7 @@
 import SwiftUI
 
-/// The band in one grey line: "Band 10 Pro · 82% · Synced 2 min ago". A leading 8pt glyph says
-/// the state: filled dot nearby, ring out of range, spinner busy, exclamation for an alert.
-/// The band name truncates first; at XXL and up the line wraps instead. Inputs are plain
-/// values: the screen maps BandLink's phase and Bluetooth state onto `State`.
+/// The band and connection status wrap together within the available width.
+/// A leading glyph shows the state: dot nearby, ring out of range, spinner busy, exclamation for an alert.
 struct StatusLine: View {
     enum State: Equatable, Sendable {
         /// Seen nearby, idle.
@@ -48,33 +46,21 @@ struct StatusLine: View {
     /// At or under this the battery itself is an alert.
     static let lowBattery = 10
 
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.locale) private var locale
     @ScaledMetric(relativeTo: .subheadline) private var glyphBox: CGFloat = 16
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 30)) { timeline in
             let parts = Self.parts(name: name, battery: battery, state: state, lastSync: lastSync, now: timeline.date, locale: locale)
+            let fields = [parts.name] + parts.rest
             HStack(alignment: .firstTextBaseline, spacing: FBSpace.xs) {
                 glyph
                     .frame(width: glyphBox, height: glyphBox)
                     .alignmentGuide(.firstTextBaseline) { d in d[VerticalAlignment.center] + 4.5 }
-                if dynamicTypeSize >= .xxLarge {
-                    Text(([parts.name] + parts.rest).joined(separator: " · "))
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                } else {
-                    HStack(spacing: 0) {
-                        Text(parts.name)
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                        Text(parts.rest.map { " · " + $0 }.joined())
-                            .lineLimit(1)
-                            .fixedSize()
-                            .layoutPriority(1)
-                    }
+                Text(fields.joined(separator: " · "))
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                }
                 if showsChevron {
                     Image(systemName: "chevron.right")
                         .font(.system(size: 12, weight: .medium))
@@ -87,7 +73,7 @@ struct StatusLine: View {
             .frame(minHeight: showsChevron ? FBSize.minTarget : nil)
             .contentShape(Rectangle())
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(([parts.name] + parts.rest).joined(separator: ", "))
+            .accessibilityLabel(fields.joined(separator: ", "))
             .fbStateAnimation(state)
         }
     }

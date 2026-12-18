@@ -282,6 +282,69 @@ Gadgetbridge'in beklediği UUID'ler (karşılaştırma için):
 | `00000051/52/53/55-...` | V1 komut/aktivite/yükleme | `X/XiaomiUuids.java:42-45` |
 | `00001101-...` | SPP (Classic, GATT'ta görünmemeli) | `X/XiaomiUuids.java:26` |
 
+### 6.3 Mac'ten standart GATT: keşif, pil ve canlı nabız (not: 2026-12-18)
+
+Hedef: iPhone'a bağlı (bind edilmiş) Xiaomi Smart Band 10 Pro, model `M2552B1`, firmware `3.201.026`. Mac uygulaması burada Xiaomi protokolünü hiç kullanmıyor: auth yok, `FE95` karakteristiklerine erişim yok, unbind yok, sunucu çağrısı yok. Yapılan tek yazma, `2A37` ve `2A19` için bildirim açan CCCD yazması. Kod: `macos/Sources/MacScanner.swift`. **Bu bölümdeki hiçbir şey bu bileklikte henüz ölçülmedi**; kaynaklar aşağıda, cihazda denenecekler listesi sonda.
+
+**Nabız yayını (HR broadcast).** Bileklikte Ayarlar › Workout settings › HR broadcast açılıyor; üçüncü parti uygulama kendi "Heart Rate" ayarından `Xiaomi Smart Band 10 Pro`'yu seçiyor. [WEB] https://www.mi.com/global/support/faq/details/KA-703579 ("Basic Settings and Operations" S42) Aynı ayar antrenman tarafında: uygulama listesi › Workout › Workout settings › HR broadcast › onay › Open workout / Stop. [WEB] aynı sayfa ("Workout" S22)
+
+- Yayın açıkken bilekliğin standart `180D` servisini eşleşmemiş bir merkeze (Mac) açtığı, reklamında ad ve/veya `180D` taşıdığı, bunun yalnız antrenman sırasında mı sürdüğü ve iPhone bağlıyken çalışıp çalışmadığı SSS'de yazmıyor. [TAHMİN]
+- Mac'ten bağlantı iki kez zaman aşımına uğramıştı (bölüm 6; o ölçümde nabız yayını ayarının durumu kayıtlı değil). Bu yüzden bağlantı 20 sn'de kurulmazsa kod bağlantıyı iptal ediyor. Durum metni sebebi açık bırakıyor (menzil dışı, başka cihazla meşgul, bu Mac'i kabul etmiyor) ve Xiaomi bilekliği için nabız yayınını açmayı yalnız denenebilecek bir öneri olarak söylüyor; yayının bağlantıyı açtığı doğrulanmadı. [TASARIM]
+
+**Aday cihazı tanıma (reklam).** Kod aşağıdakilerden birini taşıyan ve bağlanılabilir olan reklamı aday sayıyor:
+
+| İşaret | Anlam | Kaynak |
+|---|---|---|
+| `FE95` service data (ad yok) | MiBeacon; bileklik iPhone Bluetooth'u kapalıyken yalnız bunu yayınlıyor | [ÖLÇÜM] bölüm 2; biçim [WEB] aşağıda |
+| Servis listesinde `180D` | Standart nabız sensörü | [WEB] HRS 1.0 bölüm 2 |
+| Servis listesinde `FE95` | Xiaomi servisi | `X/XiaomiUuids.java:29` |
+| Adı `Xiaomi` ile başlıyor | Bölüm 2'deki ad regex'leri; nabız yayını reklamının içeriği bilinmediği için yedek | [KOD] bölüm 2; yedek olması [TAHMİN] |
+
+MiBeacon service data düzeni: Frame Control (2 bayt, bit alanı, küçük uçlu), Product ID (2), Frame Counter (1), sonra Frame Control bit 4 (`MAC Include`) 1 ise MAC (6). Bit 3 şifreli, bit 12-15 sürüm. [WEB] https://iot.mi.com/new/doc/accesses/direct-access/embedded-development/ble/ble-mibeacon Bu, bölüm 2'deki 11 baytlık ölçümün `[TAHMİN]` okumasını doğruluyor. MAC'in ters sırada (en düşük bayt önce) durduğu belgede yazmıyor; bölüm 2'deki ölçümden: adın dört haneli son eki = service data'nın 6. ve 5. baytları (0'dan sayınca). [ÖLÇÜM]
+
+- Adsız `FE95` adayına gösterilen yedek ad bu son ekten kuruluyor (`Xiaomi device 5E6F`), böylece kullanıcı onu bilekliğin kendi ekranındaki adla eşleştirebiliyor. MAC yoksa ya da aday yalnız `180D` ise yedek ad CoreBluetooth kimliğinin ilk dört hanesini kullanıyor (`Heart rate sensor #1A2B`). Adlar yalnız bellekte; loglanmıyor, saklanmıyor. [TASARIM]
+- `FE95` service data'yı Xiaomi'nin başka cihazları da (sensörler) yayınlıyor; bağlanılamaz olanlar eleniyor, bağlanılabilir olanlar listede görünebilir. [TAHMİN]
+- Tarama `serviceUUIDs = nil` ile yapılıyor ve süzme kodda: CoreBluetooth'un servis süzgeci "reklam ettiği servisler" üzerinden çalışıyor [WEB] https://developer.apple.com/documentation/corebluetooth/cbcentralmanager/scanforperipherals(withservices:options:) ; yalnız service data taşıyan adsız reklamın bu süzgece takılıp takılmadığı bilinmiyor. [TAHMİN]
+- RSSI 127 "ölçülemedi" sayılıyor. [TAHMİN, Bluetooth Core HCI tanımından hatırlanan; bu çalışmada kaynak açılmadı]
+- Sistemde zaten bağlı adaylar (`180D` ya da `FE95` servisi olan) `retrieveConnectedPeripherals` ile listeye ekleniyor; bunların sinyal değeri yok. [TASARIM]
+
+**`180D/2A37` Heart Rate Measurement.** [WEB] https://bitbucket.org/bluetooth-SIG/public/raw/main/gss/org.bluetooth.characteristic.heart_rate_measurement.yaml ve HRS 1.0 https://www.bluetooth.com/wp-content/uploads/Files/Specification/HTML/HRS_v1.0/out/en/index-en.html
+
+| Alan | Boy | Koşul |
+|---|---|---|
+| Flags | 1 | her zaman |
+| Nabız, `uint8` bpm | 1 | Flags bit 0 = 0 |
+| Nabız, `uint16` bpm, küçük uçlu | 2 | Flags bit 0 = 1 |
+| Energy Expended, `uint16` | 2 | Flags bit 3 = 1 |
+| RR-Interval, `uint16[n]`, birim 1/1024 sn | 2n | Flags bit 4 = 1 |
+
+- Flags: bit 0 değer biçimi, bit 1 temas algılandı, bit 2 temas özelliği destekleniyor, bit 3 enerji var, bit 4 RR var, bit 5-7 ayrılmış. [WEB] GSS yaml
+- Bit 2 = 1 iken bit 1 = 0 "temas yok ya da zayıf" demek; bit 2 = 0 ise bit 1 anlam taşımıyor. [WEB] HRS 1.0 3.1.1.1.2
+- Biçim biti bağlantı sürerken değişebilir; 255 bpm üstü `uint16` olmak zorunda. [WEB] HRS 1.0 3.1.1.1.1, 3.1.1.2
+- Tüm alanlar küçük uçlu. [WEB] HRS 1.0 1.7
+- Bildirim tipik olarak saniyede bir geliyor; aralığı sunucu belirliyor. [WEB] HRS 1.0 3.1.1.5
+- Değerin zaman damgası yok, "zamana duyarlı" veri; bağlantı koparsa atılmalı. [WEB] HRS 1.0 3.4
+- Kod yalnız Flags ve nabız alanını çözüyor (enerji ve RR kullanılmıyor). Temas destekleniyor ama algılanmıyorsa ya da değer 0 ise nabız gösterilmiyor. 10 sn bildirim gelmezse son değer siliniyor ve durum "nabız gelmiyor" oluyor; bağlantı kapanınca nabız ve pil siliniyor. [TASARIM]
+- Bölüm 6'da ölçülen Band 10 Pro'da `2A37` yalnız notify. [ÖLÇÜM] bölüm 6 (2026-10-13; o ölçümün firmware'i kayıtlı değil)
+
+**`180F/2A19` Battery Level.** `uint8`, yüzde, 0-100; diğer değerler ayrılmış. [WEB] https://bitbucket.org/bluetooth-SIG/public/raw/main/gss/org.bluetooth.characteristic.battery_level.yaml Kod 100'den büyük değeri "pil okunamadı" sayıyor. [TASARIM] Bölüm 6'da ölçülen bileklikte `2A19` read + notify, okuma auth'suz çalışıyor (eşleşmiş iPhone'dan). [ÖLÇÜM] bölüm 6 Kod bir kez okuyor, notify varsa onu da açıyor.
+
+**CoreBluetooth davranışı.**
+
+- `connect` kendiliğinden zaman aşımına uğramıyor; bekleyen bağlantı `cancelPeripheralConnection` ile iptal ediliyor. [WEB] https://developer.apple.com/documentation/corebluetooth/cbcentralmanager/connect(_:options:)
+- `cancelPeripheralConnection` yerel bağlantıyı bırakıyor ve `didDisconnectPeripheral` çağrılıyor; başka bir uygulama (ya da aynı süreçteki başka bir `CBCentralManager`) bağlıysa fiziksel bağ açık kalabilir. [WEB] https://developer.apple.com/documentation/corebluetooth/cbcentralmanager/cancelperipheralconnection(_:) Bu yüzden `MacScanner` bırakırken önce kendi bildirim aboneliklerini kapatıyor, sonra iptal ediyor ve `monitoring` ancak `didDisconnectPeripheral` gelince `false` oluyor; Xiaomi oturumu (BandLink) bundan sonra aynı `CBPeripheral.identifier` ile kendi merkezinden başlamalı. [TASARIM]
+- `CBCentralManager` ilk `scan()` ya da `monitor(_:)` çağrısında yaratılıyor; izin penceresi de o an çıkıyor. Uygulama paketinde `NSBluetoothAlwaysUsageDescription` (ve sandbox varsa `com.apple.security.device.bluetooth`) olmalı; paketsiz bir süreçte merkez yaratmak süreci sonlandırıyor, bu yüzden testler merkez yaratmıyor. [TAHMİN, macOS TCC davranışı; bu çalışmada denenmedi]
+
+Cihazda denenecekler (`M2552B1`, `3.201.026`):
+
+1. Nabız yayını kapalı, iPhone bağlı: bileklik Mac'in taramasında görünüyor mu? (Bölüm 6'ya göre beklenen: hayır.)
+2. Nabız yayını açık: reklamda ad, `180D`, `FE95` service data'dan hangileri var; bağlanılabilir mi?
+3. Nabız yayını açık: Mac eşleşme istemeden bağlanıyor mu; `2A37` bildirimi antrenman başlamadan geliyor mu?
+4. `2A37` Flags değeri (8 ya da 16 bit, temas bitleri, RR) ve bildirim aralığı.
+5. `2A19` Mac'ten auth'suz okunuyor mu; şifreleme istiyorsa macOS eşleşme penceresi çıkıyor mu?
+6. Mac bağlıyken iPhone'daki Mi Fitness / Freeband bağlantısı etkileniyor mu?
+7. `MacScanner` bıraktıktan sonra BandLink aynı kimlikle hemen bağlanabiliyor mu?
+
 ## 7. Yalnızca iPhone'u olan biri için auth key seçenekleri
 
 Ortak kural: Mi Fitness'ta unbind/bind yapmak ya da bilekliği fabrika ayarlarına döndürmek key'i değiştirir. [WEB] https://gadgetbridge.org/basics/pairing/huami-xiaomi-server/

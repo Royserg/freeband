@@ -19,11 +19,12 @@ struct BandView: View {
                     ScrollView {
                         VStack(alignment: .leading, spacing: FBSpace.l) {
                             EmptyState(systemImage: "rectangle.portrait", title: String(localized: "No band yet"),
-                                       message: String(localized: "Add your band with the key Mi Fitness keeps on this phone."),
+                                       message: String(localized: "Scan your band, find it with Bluetooth or use an existing pairing."),
                                        actionTitle: String(localized: "Add band")) { router.addingBand = true }
                             settingsCard
                         }
                         .padding(.horizontal, FBSpace.gutter)
+                        .containerRelativeFrame(.horizontal, alignment: .leading)
                     }
                     .fbScreen()
                     .navigationTitle(String(localized: "Band"))
@@ -62,7 +63,10 @@ private struct BandPage: View {
                     switcher
                 }
                 Card(padding: FBSpace.m) {
-                    HStack(alignment: .center, spacing: FBSpace.m) {
+                    let layout = dynamicTypeSize.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(spacing: FBSpace.m))
+                        : AnyLayout(HStackLayout(spacing: FBSpace.m))
+                    layout {
                         TimelineView(.everyMinute) { timeline in
                             BandRender(model: BandPresentation.model(band), state: liveState(timeline.date),
                                        height: dynamicTypeSize.isAccessibilitySize ? 120 : 168)
@@ -110,6 +114,10 @@ private struct BandPage: View {
                 }
 
                 ListCard {
+                    NavigationLink(value: Route.watchFaces(band.id)) {
+                        ListRow(title: String(localized: "Watch faces"), systemImage: "applewatch.watchface")
+                    }
+                    .buttonStyle(.fbRow)
                     NavigationLink(value: Route.monitoring(band.id)) {
                         ListRow(title: String(localized: "Health monitoring"), systemImage: "heart.text.square")
                     }
@@ -135,6 +143,7 @@ private struct BandPage: View {
             }
             .padding(.horizontal, FBSpace.gutter)
             .padding(.bottom, FBSpace.xl)
+            .containerRelativeFrame(.horizontal, alignment: .leading)
             .animation(FBMotion.standard, value: router.isFinding)
         }
         .fbScreen()
