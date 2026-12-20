@@ -114,10 +114,18 @@ private struct BandPage: View {
                 }
 
                 ListCard {
-                    NavigationLink(value: Route.watchFaces(band.id)) {
+                    NavigationLink(value: Route.catalog(band.id, .watchFaces)) {
                         ListRow(title: String(localized: "Watch faces"), systemImage: "applewatch.watchface")
                     }
                     .buttonStyle(.fbRow)
+                    NavigationLink(value: Route.catalog(band.id, .nativeApps)) {
+                        ListRow(title: String(localized: "Native apps"), systemImage: "square.grid.2x2",
+                                showsDivider: false)
+                    }
+                    .buttonStyle(.fbRow)
+                }
+
+                ListCard {
                     NavigationLink(value: Route.monitoring(band.id)) {
                         ListRow(title: String(localized: "Health monitoring"), systemImage: "heart.text.square")
                     }

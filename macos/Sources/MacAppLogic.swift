@@ -13,6 +13,15 @@ enum MacAction: Equatable {
     case notify
     case readSettings, writeSetting
     case watchFace(PixelFace)
+    case checkQuickApps
+
+    var catalog: BandCatalog? {
+        switch self {
+        case .watchFace: return .watchFaces
+        case .checkQuickApps: return .nativeApps
+        default: return nil
+        }
+    }
 
     var face: PixelFace? {
         if case .watchFace(let face) = self { return face }
@@ -25,7 +34,7 @@ enum MacAction: Equatable {
     var isCommand: Bool {
         switch self {
         case .setClock, .findBand, .notify, .writeSetting: return true
-        case .probe, .pair, .check, .live, .sync, .verifyKey, .readSettings, .watchFace: return false
+        case .probe, .pair, .check, .live, .sync, .verifyKey, .readSettings, .watchFace, .checkQuickApps: return false
         }
     }
 
@@ -44,6 +53,7 @@ enum MacAction: Equatable {
         case .readSettings: return "read settings"
         case .writeSetting: return "write setting"
         case .watchFace: return "watch face"
+        case .checkQuickApps: return "check Quick Apps"
         }
     }
 }
@@ -68,6 +78,7 @@ struct MacSessionFacts: Equatable {
     var settingsReturned = 0
     /// `BandLink.macPairingStatus` at the end of a probe or a pairing.
     var status = ""
+    var quickAppSummary: String?
 }
 
 /// How a session ended, in words for the user.
@@ -157,6 +168,8 @@ enum MacAppLogic {
                 ? MacVerdict(tone: .good, title: "Written and read back", detail: "\(login) The setting was written, and the row shows what the band returned afterwards.")
                 : MacVerdict(tone: .warning, title: "Written, not read back",
                              detail: "\(login) The setting was written, but the band did not return it afterwards. Read the settings again to see what the band has.")
+        case .checkQuickApps:
+            return MacVerdict(tone: .info, title: "Quick Apps", detail: facts.quickAppSummary ?? "No Quick App list returned.")
         case .watchFace(let face):
             return MacVerdict(tone: .good, title: "Watch face applied", detail: "The band confirmed \(face.title) is active.")
         case .setClock, .findBand, .notify:
@@ -221,6 +234,7 @@ enum MacAppLogic {
         case .bluetoothOff, .unauthorized, .bluetoothUnsupported, .bluetoothNotReady: return "Bluetooth is not available"
         case .notFound, .connectTimeout, .connectFailed: return "No connection"
         case .watchFace: return "Watch face not confirmed"
+        case .appInventory: return "App check failed"
         default: return "The session failed"
         }
     }

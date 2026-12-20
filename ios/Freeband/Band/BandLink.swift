@@ -42,6 +42,7 @@ final class BandLink: NSObject, ObservableObject {
     enum Purpose: Equatable {
         case check, sync, live, send([Data]), hold
         case watchFace(WatchFaceInstall)
+        case inventory(BandInventory.Request)
         /// Asks the band how it would pair (docs/BIND.md step 1) and stops there.
         case bindProbe
         /// An explicit pairing, local or Xiaomi-authorized.
@@ -52,13 +53,20 @@ final class BandLink: NSObject, ObservableObject {
             return nil
         }
 
+        var catalog: BandCatalog? {
+            if case .inventory = self { return .nativeApps }
+            if face?.isSetup == true { return .nativeApps }
+            return face == nil ? nil : .watchFaces
+        }
+
         var label: String {
             switch self {
             case .check: return "check"
             case .sync: return "sync"
             case .live: return "live"
             case .send: return "send"
-            case .watchFace: return "watch face"
+            case .watchFace(let package): return package.isSetup ? package.title : "watch face"
+            case .inventory: return "app inventory"
             case .hold: return "hold"
             case .bindProbe: return "bind probe"
             case .pair: return "pair"
@@ -102,6 +110,7 @@ final class BandLink: NSObject, ObservableObject {
         /// No answer before authentication completed.
         case timeout
         case watchFace(String)
+        case appInventory(String)
         case disconnected
         case connectFailed(bluetoothCode: Int?)
         case transferNotFound
@@ -140,6 +149,7 @@ final class BandLink: NSObject, ObservableObject {
             case .notFound: return "not_found"
             case .timeout: return "timeout"
             case .watchFace: return "watch_face"
+            case .appInventory: return "app_inventory"
             case .disconnected: return "disconnected"
             case .connectFailed(let number): return number.map { "connect_failed_cb_\($0)" } ?? "connect_failed"
             case .transferNotFound: return "transfer_not_found"
@@ -166,7 +176,7 @@ final class BandLink: NSObject, ObservableObject {
             case .wrongKey: return String(localized: "The key doesn't match this band. Sync the band in Mi Fitness, then read the key again.")
             case .notFound: return String(localized: "Band not found. Make sure it's on your wrist, nearby and charged.")
             case .timeout: return String(localized: "The band didn't answer. Close Mi Fitness and try again.")
-            case .watchFace(let reason): return reason
+            case .watchFace(let reason), .appInventory(let reason): return reason
             case .disconnected: return String(localized: "The connection dropped. Bring the band closer and try again.")
             case .transferNotFound:
                 return String(localized: "The selected band is no longer visible. Disconnect the Mac and reopen Connect new phone on the band.")
@@ -326,6 +336,9 @@ final class BandLink: NSObject, ObservableObject {
     @Published private(set) var fileProgress: (done: Int, total: Int)?
     @Published private(set) var faceProgress: (status: String, percent: Int)?
     private var faceSession: WatchFaceSession?
+    private var inventorySession: BandInventorySession?
+    private(set) var inventory: BandInventory?
+    private(set) var setupReturn: BandInventory.SetupReturn?
     private var faceDeadline: DispatchSourceTimer?
 
     private var central: CBCentralManager!
@@ -484,6 +497,8 @@ final class BandLink: NSObject, ObservableObject {
         currentFile = nil
         fileProgress = nil
         faceProgress = nil
+        inventory = nil
+        setupReturn = nil
         receivedFiles = []
         requestedFiles = []
         fileListMissing = false
@@ -527,7 +542,9 @@ final class BandLink: NSObject, ObservableObject {
     func stop() {
         guard active, purpose != .hold else { return }
         note("stopped by user")
-        if purpose.face != nil {
+        if case .inventory = purpose {
+            fail(.appInventory(String(localized: "Stopped. Refresh the list to check the band.")))
+        } else if purpose.face != nil {
             fail(.watchFace(String(localized: "Transfer stopped. Check the watch face on the band.")))
         } else if mac?.server != nil {
             fail(.notRead)
@@ -901,12 +918,23 @@ final class BandLink: NSObject, ObservableObject {
             UserDefaults.standard.set(selected.uuidString, forKey: "pairedPeripheral.\(target.id.uuidString)")
         }
         if let id = target?.id { onIdentified?(id, keyIndex, peripheral?.name) }
-        if purpose.face != nil {
+        if purpose.catalog != nil {
             stage = .reading
-            faceSession = WatchFaceSession()
+            if case .inventory(let request) = purpose {
+                inventorySession = BandInventorySession(request)
+            } else {
+                faceSession = WatchFaceSession()
+            }
             let deadline = DispatchSource.makeTimerSource(queue: .main)
             deadline.setEventHandler { [weak self] in
-                guard let self, let session = self.faceSession else { return }
+                guard let self, !self.finishing else { return }
+                if self.inventorySession?.finishWithoutLauncher() == true {
+                    return self.sendFaceAction(.done)
+                }
+                if let session = self.inventorySession {
+                    return self.fail(.appInventory(session.timeoutMessage))
+                }
+                guard let session = self.faceSession else { return }
                 self.fail(.watchFace(session.status + " " + String(localized: "The band did not confirm the watch face in time. Check the band.")))
             }
             faceDeadline = deadline
@@ -983,11 +1011,16 @@ final class BandLink: NSObject, ObservableObject {
                 return
             }
         }
-        if let face = purpose.face, type != MiAuth.commandTypeAuth {
-            guard loggedIn, !finishing, type == 2 || type == 4 || type == 22 else { return }
-            let action = faceSession?.receive(command, face: face)
+        if purpose.catalog != nil, type != MiAuth.commandTypeAuth {
+            guard loggedIn, !finishing, type == 2 || type == 4 || type == 20 || type == 22 else { return }
+            let action: MiWatchFace.Action?
+            if let face = purpose.face {
+                action = faceSession?.receive(command, face: face)
+            } else {
+                action = inventorySession?.receive(command)
+            }
             if let action {
-                note("← watch face \(type)/\(subtype)")
+                note("← \(purpose.label) \(type)/\(subtype)")
                 sendFaceAction(action)
             }
             return
@@ -1151,14 +1184,21 @@ final class BandLink: NSObject, ObservableObject {
             send(MiFrame.encode(kind: MiFrame.kindData, seq: seq, payload: payload))
             seq &+= 1
         case .failed(let reason):
-            return fail(.watchFace(reason))
+            return fail(inventorySession == nil ? .watchFace(reason) : .appInventory(reason))
         case .done:
+            inventory = inventorySession?.result
+            setupReturn = inventorySession?.setupReturn ?? faceSession?.setupReturn
             return finish()
         }
         updateFaceProgress()
     }
 
     private func updateFaceProgress() {
+        if let session = inventorySession {
+            faceDeadline?.schedule(deadline: .now() + .seconds(session.timeout))
+            faceProgress = (session.status, 0)
+            return
+        }
         guard let session = faceSession else { return }
         faceDeadline?.schedule(deadline: .now() + .seconds(session.timeout))
         let percent = min(100, Int(100 * session.progress))
@@ -1333,6 +1373,9 @@ final class BandLink: NSObject, ObservableObject {
     /// An authenticated session: complete unless it was a sync whose file list never came or
     /// whose files did not all arrive (skipped, corrupt, or cut off by the time limit or a stop).
     private func completion() -> Outcome {
+        if case .inventory = purpose, inventorySession?.confirmed != true {
+            return .failed(.appInventory(String(localized: "No confirmation from the band. Refresh the list.")))
+        }
         if purpose.face != nil, faceSession?.confirmed != true {
             return .failed(.watchFace(String(localized: "The band did not confirm the watch face.")))
         }
@@ -1389,6 +1432,7 @@ final class BandLink: NSObject, ObservableObject {
         faceDeadline?.cancel()
         faceDeadline = nil
         faceSession = nil
+        inventorySession = nil
         pendingStart = nil
         writeQueue = []
         if central.isScanning { central.stopScan() }
@@ -1494,6 +1538,12 @@ final class BandLink: NSObject, ObservableObject {
                     updateFaceProgress()
                 }
             case MiFrame.kindNack:
+                if inventorySession?.finishWithoutLauncher() == true {
+                    return sendFaceAction(.done)
+                }
+                if inventorySession != nil {
+                    return fail(.appInventory(String(localized: "The band rejected the app request.")))
+                }
                 if faceSession != nil {
                     return fail(.watchFace(String(localized: "The band rejected a Bluetooth frame. Check the watch face on the band.")))
                 }
@@ -2014,6 +2064,9 @@ extension BandLink: CBPeripheralDelegate {
             transport = .v2
             peripheral.setNotifyValue(true, for: rx)
             return
+        }
+        if case .inventory = purpose {
+            return fail(.appInventory(String(localized: "Package management requires Band 10 Pro Global 3.201.026.")))
         }
         if purpose.face != nil {
             return fail(.watchFace(String(localized: "Watch faces require a Band 10 Pro with Bluetooth V2.")))

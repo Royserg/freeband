@@ -383,14 +383,14 @@ struct MiWatchFace: Sendable {
         }
     }
 
-    private static func command(_ type: UInt64, _ subtype: UInt64) -> Data {
+    static func command(_ type: UInt64, _ subtype: UInt64) -> Data {
         var command = PBWriter()
         command.varint(1, type)
         command.varint(2, subtype)
         return command.data
     }
 
-    private static func command(_ type: UInt64, _ subtype: UInt64, _ field: Int, _ payload: PBWriter) -> Data {
+    static func command(_ type: UInt64, _ subtype: UInt64, _ field: Int, _ payload: PBWriter) -> Data {
         var command = PBWriter()
         command.varint(1, type)
         command.varint(2, subtype)

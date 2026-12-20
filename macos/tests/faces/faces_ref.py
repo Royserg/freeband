@@ -172,7 +172,7 @@ def parse(d):
 
         # The scene and one element per number widget.
         elements = []
-        for i in range(6 if metrics else 3):
+        for i in range(counts.get(0, 3)):
             o, n = defs[(0, i)]
             need(n == 16 and o == at, 'face %d: element %d is %d bytes at 0x%x, expected 16 at 0x%x' % (f, i, n, o, at))
             need(o + n <= len(d), 'face %d: element outside the file' % f)
@@ -182,7 +182,7 @@ def parse(d):
             elements.append((d[o + 3], index, u16(d, o + 4), u16(d, o + 6)))
             at += n
         widgets = []
-        for i in range(5 if metrics else 2):
+        for i in range(counts.get(7, 2)):
             o, n = defs[(7, i)]
             need(n == 20 and o == at, 'face %d: widget %d is %d bytes at 0x%x, expected 20 at 0x%x' % (f, i, n, o, at))
             need(o + n <= len(d), 'face %d: widget outside the file' % f)
@@ -395,7 +395,7 @@ def check(folder):
         if words[0] in ('wrap', 'stable'):
             need(all(w == 'true' for w in words[2:]), ' '.join(words))
         if words[0] == 'ids':
-            need(words[1] == words[3] == str(len(FACES)), ' '.join(words))
+            need(words[1] == words[3] == str(len(report)), ' '.join(words))
     need(len(set(v[0] for v in FACES.values())) == len(FACES), 'two faces share an ID')
     for case in FACES:
         with open(os.path.join(folder, case + '.bin'), 'rb') as fh:
@@ -403,7 +403,7 @@ def check(folder):
         t, layers, md5 = check_file(case, d, folder, report[case])
         print('ok %-10s id %s  %6d bytes  %d parts  scene %d + digits %d + preview %d bytes  md5 %s  upload crc32 %08x  built in %s ms' % (
             case, t['id'], len(d), len(t['parts']), t['faces'][0]['scene'][1], t['faces'][0]['digits'][1], t['preview'][1], md5, upload_crc(d), report[case].get('ms')))
-    print('faces: all checks passed (%d faces, %d previews compared)' % (len(FACES), len(FACES) * len(TIMES) * 2))
+    print('faces: all checks passed (%d faces, %d previews compared)' % (len(report), len(report) * len(TIMES) * 2))
 
 
 def mutations(d):

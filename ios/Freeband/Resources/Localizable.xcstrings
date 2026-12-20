@@ -8359,12 +8359,662 @@
         }
       }
     },
+    "Native apps": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yerel uygulamalar"
+          }
+        }
+      }
+    },
     "Move right": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
             "value": "Sağa taşı"
+          }
+        }
+      }
+    },
+    "Refresh list": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Listeyi yenile"
+          }
+        }
+      }
+    },
+    "Timer packages": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zamanlayıcı paketleri"
+          }
+        }
+      }
+    },
+    "Band launcher": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bileklikteki uygulamalar"
+          }
+        }
+      }
+    },
+    "Hidden": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gizli"
+          }
+        }
+      }
+    },
+    "Protected": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Korumalı"
+          }
+        }
+      }
+    },
+    "Active": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Etkin"
+          }
+        }
+      }
+    },
+    "Installer": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yükleyici"
+          }
+        }
+      }
+    },
+    "Watch face": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kadran"
+          }
+        }
+      }
+    },
+    "Remove": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kaldır"
+          }
+        }
+      }
+    },
+    "Remove %@ · %@": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · %@ paketini kaldır"
+          }
+        }
+      }
+    },
+    "Removed %@ · %@.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · %@ kaldırıldı."
+          }
+        }
+      }
+    },
+    "Remove %@ · %@ from the band? This deletes only this watch-face package.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · %@ bileklikten kaldırılsın mı? Yalnızca bu kadran paketi silinir."
+          }
+        }
+      }
+    },
+    "Read the band’s launcher and timer packages. Refresh does not change anything on the band.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bilekliğin uygulama listesini ve zamanlayıcı paketlerini okuyun. Yenileme bileklikte hiçbir şeyi değiştirmez."
+          }
+        }
+      }
+    },
+    "No recognized ByteBlock or Minutape packages.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tanımlanabilen bir ByteBlock veya Minutape paketi yok."
+          }
+        }
+      }
+    },
+    "Removing an installer does not unload the app or erase its files. To remove an active package, switch to a regular clock and refresh.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yükleyiciyi kaldırmak uygulamayı bellekten kaldırmaz veya dosyalarını silmez. Etkin paketi kaldırmak için normal bir kadrana geçip listeyi yenileyin."
+          }
+        }
+      }
+    },
+    "Check Apps directly on the band. This list and Manage apps can omit working apps.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bileklikte doğrudan Uygulamalar’a bakın. Çalışan uygulamalar bu listede ve Uygulamaları yönet bölümünde görünmeyebilir."
+          }
+        }
+      }
+    },
+    "The band did not return a launcher list.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bileklik uygulama listesi göndermedi."
+          }
+        }
+      }
+    },
+    "Pair this band before reading its apps.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uygulamaları okumadan önce bu bilekliği eşleyin."
+          }
+        }
+      }
+    },
+    "Stopped. Refresh the list to check the band.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Durduruldu. Bilekliği kontrol etmek için listeyi yenileyin."
+          }
+        }
+      }
+    },
+    "No confirmation from the band. Refresh the list.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bileklikten onay gelmedi. Listeyi yenileyin."
+          }
+        }
+      }
+    },
+    "Reading installed packages…": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yüklü paketler okunuyor…"
+          }
+        }
+      }
+    },
+    "Removing the package…": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paket kaldırılıyor…"
+          }
+        }
+      }
+    },
+    "Checking removal…": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paketin kaldırıldığı doğrulanıyor…"
+          }
+        }
+      }
+    },
+    "Reading the app list…": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uygulama listesi okunuyor…"
+          }
+        }
+      }
+    },
+    "Package management requires Band 10 Pro Global 3.201.026.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paket yönetimi için Band 10 Pro Global 3.201.026 gerekir."
+          }
+        }
+      }
+    },
+    "Package changed or cannot be removed. Refresh the list.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paket değişmiş veya kaldırılamıyor. Listeyi yenileyin."
+          }
+        }
+      }
+    },
+    "Removal not confirmed. Refresh the list before continuing.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kaldırma doğrulanamadı. Devam etmeden önce listeyi yenileyin."
+          }
+        }
+      }
+    },
+    "Return to clock": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saate dön"
+          }
+        }
+      }
+    },
+    "To leave the installer, apply Moonrise in Watch faces → Built-in.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yükleyiciden çıkmak için Kadranlar → Yerleşik bölümünde Moonrise’ı uygulayın."
+          }
+        }
+      }
+    },
+    "Choose an installed clock to leave the installer. No package will be deleted.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yükleyiciden çıkmak için yüklü bir kadran seçin. Hiçbir paket silinmez."
+          }
+        }
+      }
+    },
+    "The active installer or clock changed. Refresh the list.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Etkin yükleyici veya kadran değişti. Listeyi yenileyin."
+          }
+        }
+      }
+    },
+    "%@ is marked hidden. Check Apps on the band.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ gizli olarak işaretlenmiş. Bileklikte Uygulamalar’a bakın."
+          }
+        }
+      }
+    },
+    "%@ is listed. Open it on the band to check that it runs.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ listede. Çalıştığını kontrol etmek için bileklikte açın."
+          }
+        }
+      }
+    },
+    "Minutape · %@": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Minutape · %@"
+          }
+        }
+      }
+    },
+    "Tap Install once on the band. Open the app from Apps before finishing setup.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bileklikte Install’a bir kez dokunun. Kurulumu bitirmeden önce uygulamayı Uygulamalar’dan açın."
+          }
+        }
+      }
+    },
+    "Once the app opens, return to %@. Keep the installer in one clock slot for the next reboot.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uygulama açılınca %@ kadranına dönün. Sonraki yeniden başlatma için yükleyiciyi bir kadran yuvasında tutun."
+          }
+        }
+      }
+    },
+    "Finish setup and keep installer": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kurulumu bitir ve yükleyiciyi tut"
+          }
+        }
+      }
+    },
+    "Restored %@. The installer is saved for the next reboot.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ kadranına dönüldü. Yükleyici sonraki yeniden başlatma için kaydedildi."
+          }
+        }
+      }
+    },
+    "Global 3.201.026 only. Open the 25 icon from Apps. The finish alert can vibrate in Quiet, Sleep or Mute mode.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yalnızca Global 3.201.026. Uygulamalar’dan 25 simgesini açın. Bitiş uyarısı Rahatsız Etmeyin, Uyku veya Sessiz modunda titreşebilir."
+          }
+        }
+      }
+    },
+    "After a reboot, refresh the list to restore Minutape from the saved installer.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yeniden başlattıktan sonra Minutape’i kayıtlı yükleyiciden geri yüklemek için listeyi yenileyin."
+          }
+        }
+      }
+    },
+    "Opening the saved installer…": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kayıtlı yükleyici açılıyor…"
+          }
+        }
+      }
+    },
+    "The installer is saved, not the running app. After a reboot, reopen it here or hold the clock on the band and select Minutape Installer.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Çalışan uygulama değil, yükleyici kaydedilir. Yeniden başlattıktan sonra buradan tekrar açın veya bileklikte kadrana basılı tutup Minutape Installer’ı seçin."
+          }
+        }
+      }
+    },
+    "Restore Minutape": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Minutape’i geri yükle"
+          }
+        }
+      }
+    },
+    "Restore Minutape?": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Minutape geri yüklensin mi?"
+          }
+        }
+      }
+    },
+    "Only after a reboot. This opens the saved installer without an upload. Tap Install once on the band. Loading twice can crash it.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yalnızca yeniden başlattıktan sonra kullanın. Kayıtlı yükleyici dosya aktarılmadan açılır. Bileklikte Install’a bir kez dokunun. İki kez yüklemek bilekliğin kilitlenmesine neden olabilir."
+          }
+        }
+      }
+    },
+    "An installer is open. Check Apps on the band before returning to your clock. Do not load twice.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bir yükleyici açık. Kadrana dönmeden önce bileklikte Uygulamalar’ı kontrol edin. İki kez yüklemeyin."
+          }
+        }
+      }
+    },
+    "Set up %@": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ uygulamasını kur"
+          }
+        }
+      }
+    },
+    "Set up %@?": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ uygulaması kurulsun mu?"
+          }
+        }
+      }
+    },
+    "I rebooted the band · Continue": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bilekliği yeniden başlattım · Devam et"
+          }
+        }
+      }
+    },
+    "Switch to a regular clock and reboot the band first. Loading twice can crash it. Tap Install on the band only once. After a reboot you may need to load the app again.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Önce normal bir kadrana geçin ve bilekliği yeniden başlatın. İki kez yüklemek bilekliğin kilitlenmesine neden olabilir. Bileklikte Install’a yalnızca bir kez dokunun. Yeniden başlatmadan sonra uygulamayı tekrar yüklemeniz gerekebilir."
+          }
+        }
+      }
+    },
+    "App setup is unavailable in this build.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu sürümde uygulama kurulumu yok."
+          }
+        }
+      }
+    },
+    "Quick App diagnostics": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hızlı uygulama tanılaması"
+          }
+        }
+      }
+    },
+    "App setup requires Band 10 Pro Global 3.201.026.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uygulama kurulumu için Band 10 Pro Global 3.201.026 gerekir."
+          }
+        }
+      }
+    },
+    "Preparing app setup…": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uygulama kurulumu hazırlanıyor…"
+          }
+        }
+      }
+    },
+    "Sending app setup…": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uygulama kurulumu gönderiliyor…"
+          }
+        }
+      }
+    },
+    "Checking app setup on the band…": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bileklikte uygulama kurulumu kontrol ediliyor…"
+          }
+        }
+      }
+    },
+    "Choose a regular clock and check the Minutape installer before setup.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kurulumdan önce normal bir kadran seçin ve Minutape yükleyicisini kontrol edin."
+          }
+        }
+      }
+    },
+    "Check Quick Apps": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hızlı uygulamaları kontrol et"
+          }
+        }
+      }
+    },
+    "Checking Quick Apps…": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hızlı uygulamalar kontrol ediliyor…"
+          }
+        }
+      }
+    },
+    "Quick Apps reported: %lld. This confirms listing only, not installation.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bildirilen hızlı uygulama sayısı: %lld. Bu yalnızca listelemeyi doğrular, yüklemeyi değil."
+          }
+        }
+      }
+    },
+    "No reply from Quick Apps (20/0). Installation support is unknown.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hızlı uygulama hizmetinden yanıt gelmedi (20/0). Yükleme desteği bilinmiyor."
+          }
+        }
+      }
+    },
+    "The band refused the Quick App list (20/0, code %llu).": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bileklik hızlı uygulama listesi isteğini reddetti (20/0, kod %llu)."
+          }
+        }
+      }
+    },
+    "The Quick App reply (20/0) did not contain a valid list.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hızlı uygulama yanıtında (20/0) geçerli bir liste yok."
+          }
+        }
+      }
+    },
+    "The band rejected the app request.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bileklik uygulama isteğini reddetti."
           }
         }
       }

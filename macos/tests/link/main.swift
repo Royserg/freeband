@@ -1,7 +1,7 @@
 // A Mac's sessions without a band: BandLink.MacLogin and BandLink.MacBind (docs/BIND.md section 11).
 //
 //   cd macos/tests/link && F=../../../ios/Freeband && swiftc -swift-version 5 -target arm64-apple-macos14 \
-//     $F/Band/*.swift $F/Data/*.swift $F/Analytics/*.swift main.swift -o /tmp/maclink && /tmp/maclink
+//     $F/Band/*.swift $F/Data/*.swift $F/Analytics/*.swift main.swift -o /tmp/maclink && /tmp/maclink ../../../out/byteblock/MinutapeSetup.face
 //
 // The test plays the band with CryptoKit alone (its own P-256 key, ECDH, HMAC, HKDF), not with
 // MiBind's functions, so the key it expects is not the code's own output. Expected ends, writes and
@@ -237,9 +237,10 @@ do {
 
 section("watch face model and frame acknowledgements")
 do {
-    func modelReply(_ model: String, product: String = "", error: UInt64 = 0) -> PBMessage {
+    func modelReply(_ model: String, product: String = "", error: UInt64 = 0, firmware: String = "3.201.026") -> PBMessage {
         var device = PBWriter(), system = PBWriter(), reply = PBWriter()
         device.string(1, bandSerial)
+        device.string(2, firmware)
         device.string(4, model)
         device.string(5, product)
         system.message(3, device)
@@ -249,68 +250,307 @@ do {
         reply.varint(100, error)
         return PBMessage(reply.data)!
     }
-    let face = PixelFace.plus.install
-    var session = WatchFaceSession()
-    check("no transfer before model response", session.receive(PBMessage(MiAuth.systemGet(78))!, face: face) == nil)
-    for wrong in [modelReply("Xiaomi Smart Band 10"), modelReply("M2552B1X"), modelReply(""),
-                  modelReply("M2552B1", error: 1), modelReply("Another watch", product: "p67gl")] {
-        if case .failed(let reason) = session.receive(wrong, face: face) {
-            check("refusal omits the serial", !reason.contains(bandSerial))
-        } else { check("unknown or refused model must not send a face", false) }
-    }
-    check("global product if model is absent", WatchFaceSession.supports(modelReply("", product: "miwear.watch.p67gl")))
-    guard case .command(let list) = session.receive(modelReply("M2552B1"), face: face),
-          let request = PBMessage(list) else { fatalError("missing watch face list request") }
-    check("real package starts with a list, not an upload", request.varints[1] == 4 && request.varints[2, default: 0] == 0)
-    check("a command ACK cannot finish an install", session.acknowledge(0) == nil && !session.confirmed)
+    let package = try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1]))
+    guard let setup = TimerSetup.bundled(package) else { fatalError("unrecognized setup package") }
+    var mislabeled = package
+    mislabeled[104] = 0
+    check("wrong installer identity is rejected", TimerSetup.bundled(mislabeled) == nil)
+    check("setup has its own slot outside the gallery", setup.builtIn == nil &&
+          BandLink.Purpose.watchFace(setup).catalog == .nativeApps &&
+          setup.package[40..<50].elementsEqual((setup.id + "\0").utf8))
+    for face in PixelFace.allCases.map(\.install) + [setup] {
+        var session = WatchFaceSession()
+        check("no transfer before model response", session.receive(PBMessage(MiAuth.systemGet(78))!, face: face) == nil)
+        for wrong in [modelReply("Xiaomi Smart Band 10"), modelReply("M2552B1X"), modelReply(""),
+                      modelReply("M2552B1", error: 1), modelReply("Another watch", product: "p67gl")] {
+            if case .failed(let reason) = session.receive(wrong, face: face) {
+                check("refusal omits the serial", !reason.contains(bandSerial))
+            } else { check("unknown or refused model must not send a face", false) }
+        }
+        check("global product if model is absent", WatchFaceSession.supports(modelReply("", product: "miwear.watch.p67gl")))
+        check("no legacy timer package in the gallery", !("733648006"..."733648015").contains(face.id))
+        guard case .command(let list) = session.receive(modelReply("M2552B1"), face: face),
+              let request = PBMessage(list) else { fatalError("missing watch face list request") }
+        check("real package starts with a list, not an upload", request.varints[1] == 4 && request.varints[2, default: 0] == 0)
+        check("a command ACK cannot finish an install", session.acknowledge(0) == nil && !session.confirmed)
 
-    func reply(_ type: UInt64, _ subtype: UInt64, _ payload: PBWriter) -> PBMessage {
-        var message = PBWriter()
-        message.varint(1, type)
-        message.varint(2, subtype)
-        message.message(type == 4 ? 6 : 24, payload)
-        return PBMessage(message.data)!
+        func reply(_ type: UInt64, _ subtype: UInt64, _ payload: PBWriter) -> PBMessage {
+            var message = PBWriter()
+            message.varint(1, type)
+            message.varint(2, subtype)
+            message.message(type == 4 ? 6 : 24, payload)
+            return PBMessage(message.data)!
+        }
+        var prepared = PBWriter()
+        prepared.varint(5, 0)
+        _ = session.receive(listing([faceItem("100", "Clock", active: true)]), face: face)
+        _ = session.receive(reply(4, 4, prepared), face: face)
+        let package = face.package
+        var ack = PBWriter(), mass = PBWriter()
+        ack.bytes(1, Data(Insecure.MD5.hash(data: package)))
+        ack.varint(2, 0)
+        ack.varint(5, 1024)
+        mass.message(2, ack)
+        var next = session.receive(reply(22, 0, mass), face: face)
+        var sequence: UInt8 = 255
+        var received = Data()
+        var ignoredWrongACKs = true
+        while case .upload(let payload) = next {
+            session.sending(.upload(payload), sequence: sequence)
+            received.append(payload.dropFirst(6))
+            let before = session.progress
+            if session.acknowledge(sequence &- 1) != nil || session.progress != before { ignoredWrongACKs = false }
+            next = session.acknowledge(sequence)
+            sequence &+= 1
+        }
+        check("stale ACKs never advance the file across sequence rollover", ignoredWrongACKs && received.count == package.count + 26)
+        check("file on the wire matches the selected design", received.dropFirst(22).dropLast(4).elementsEqual(package))
+        check("all parts acknowledged is not installation", session.progress == 1 && !session.confirmed && session.timeout == 120)
+        var result = PBWriter(), outcome = PBWriter(), switched = PBWriter()
+        result.string(1, face.id)
+        result.varint(2, 2)
+        outcome.message(7, result)
+        switched.bool(4, true)
+        _ = session.receive(reply(4, 5, outcome), face: face)
+        _ = session.receive(reply(4, 1, switched), face: face)
+        check("the switch still needs active readback", !session.confirmed)
+        let active = faceItem(face.id, face.title, active: true)
+        let report = listing([faceItem("100", "Clock"), active])
+        check("the band confirms the requested face", session.receive(report, face: face) == .done && session.confirmed)
     }
-    var installed = PBWriter(), prepared = PBWriter()
-    installed.message(1, PBWriter())
-    prepared.varint(5, 0)
-    _ = session.receive(reply(4, 0, installed), face: face)
-    _ = session.receive(reply(4, 4, prepared), face: face)
-    let package = face.package
-    var ack = PBWriter(), mass = PBWriter()
-    ack.bytes(1, Data(Insecure.MD5.hash(data: package)))
-    ack.varint(2, 0)
-    ack.varint(5, 1024)
-    mass.message(2, ack)
-    var next = session.receive(reply(22, 0, mass), face: face)
-    var sequence: UInt8 = 255
-    var received = Data()
-    var ignoredWrongACKs = true
-    while case .upload(let payload) = next {
-        session.sending(.upload(payload), sequence: sequence)
-        received.append(payload.dropFirst(6))
-        let before = session.progress
-        if session.acknowledge(sequence &- 1) != nil || session.progress != before { ignoredWrongACKs = false }
-        next = session.acknowledge(sequence)
-        sequence &+= 1
+
+    section("standalone Quick App query")
+    for wrong in [modelReply("M2552B1", firmware: ""), modelReply("M2552B1", firmware: "3.201.016"),
+                  modelReply("M2552B1", firmware: "3.201.0260"), modelReply("M2552B1", product: "p67cn"),
+                  modelReply("Xiaomi Smart Band 10 Pro")] {
+        var probe = BandInventorySession(.checkQuickApps)
+        guard case .failed = probe.receive(wrong) else { fatalError("probe accepted unknown model or firmware") }
+        var installer = WatchFaceSession()
+        guard case .failed = installer.receive(wrong, face: setup) else { fatalError("unsafe setup transfer") }
     }
-    check("stale ACKs never advance the file across sequence rollover", ignoredWrongACKs && received.count == package.count + 26)
-    check("file on the wire matches the selected design", received.dropFirst(22).dropLast(4).elementsEqual(package))
-    check("all parts acknowledged is not installation", session.progress == 1 && !session.confirmed && session.timeout == 120)
-    var result = PBWriter(), outcome = PBWriter(), switched = PBWriter()
-    result.string(1, face.id)
-    result.varint(2, 2)
-    outcome.message(7, result)
-    switched.bool(4, true)
-    _ = session.receive(reply(4, 5, outcome), face: face)
-    _ = session.receive(reply(4, 1, switched), face: face)
-    check("the switch still needs active readback", !session.confirmed)
-    var item = PBWriter(), faces = PBWriter(), report = PBWriter()
-    item.string(1, face.id)
-    item.bool(3, true)
-    faces.message(1, item)
-    report.message(1, faces)
-    check("the band confirms the requested face", session.receive(reply(4, 0, report), face: face) == .done && session.confirmed)
+    var query = BandInventorySession(.checkQuickApps)
+    let empty = PBMessage(Data([8, 20, 16, 0, 0xb2, 1, 2, 10, 0]))!
+    check("unsolicited list ignored", query.receive(empty) == nil)
+    check("only request the Quick App list after model verification",
+          query.receive(modelReply("", product: "miwear.watch.p67gl")) == .command(Data([8, 20, 16, 0])))
+    check("a face list or timeout is not app support",
+          query.receive(PBMessage(Data([8, 4, 16, 0]))!) == nil && !query.finishWithoutLauncher() && !query.confirmed)
+    for bytes: [UInt8] in [[8, 20, 16, 0], [8, 20, 16, 0, 0xb2, 1, 4, 10, 2, 10, 0],
+                           [8, 20, 16, 0, 0xb2, 1, 2, 10, 0, 0xa0, 6, 1]] {
+        var probe = query
+        guard case .failed = probe.receive(PBMessage(Data(bytes))!), !probe.confirmed, probe.result == nil
+        else { fatalError("invalid or rejected app list accepted") }
+    }
+    var none = query
+    check("an explicit empty list is distinct from no reply", none.receive(empty) == .done && none.result?.quickAppCount == 0)
+    let two = PBMessage(Data([8, 20, 16, 0, 0xb2, 1, 12, 10, 10, 10, 3, 10, 1, 97, 10, 3, 10, 1, 98]))!
+    check("list ends the session without writing a package", query.receive(two) == .done && query.confirmed
+          && query.result?.quickAppCount == 2 && query.receive(two) == nil)
+
+    section("timer packages and launcher")
+    func faceItem(_ id: String = "733648008", _ name: String = "ByteBlock Installer",
+                  active: Bool = false, removable: Bool? = true, version: UInt64 = 1) -> PBWriter {
+        var item = PBWriter()
+        item.string(1, id)
+        item.string(2, name)
+        item.bool(3, active)
+        if let removable { item.bool(4, removable) }
+        item.varint(5, version)
+        return item
+    }
+    func response(_ subtype: UInt64, _ body: PBWriter, status: UInt64 = 0) -> PBMessage {
+        var reply = PBWriter()
+        reply.varint(1, 4)
+        reply.varint(2, subtype)
+        reply.message(6, body)
+        reply.varint(100, status)
+        return PBMessage(reply.data)!
+    }
+    func listing(_ items: [PBWriter]) -> PBMessage {
+        var list = PBWriter(), body = PBWriter()
+        for item in items { list.message(1, item) }
+        body.message(1, list)
+        return response(0, body)
+    }
+    let clock = faceItem("100", "Clock", active: true)
+    let old = faceItem()
+    let other = faceItem("101", "ByteBlock Installer")
+    let installed = listing([clock, old, other])
+    let model = modelReply("M2552B1")
+    let listRequest = MiWatchFace.Action.command(Data([8, 4, 16, 0]))
+    let launcherRequest = MiWatchFace.Action.command(Data([8, 2, 16, 29]))
+    var refresh = BandInventorySession(.refresh)
+    check("no commands before model", refresh.receive(installed) == nil)
+    check("read storage first", refresh.receive(model) == listRequest)
+    check("launcher request is read-only", refresh.receive(installed) == launcherRequest)
+    var entry = PBWriter(), apps = PBWriter(), system = PBWriter(), report = PBWriter()
+    entry.string(1, "timer")
+    entry.string(2, "Timer")
+    entry.bool(3, true)
+    apps.message(1, entry)
+    system.message(10, apps)
+    report.varint(1, 2)
+    report.varint(2, 29)
+    report.message(4, system)
+    check("launcher and storage are separate", refresh.receive(PBMessage(report.data)!) == .done
+          && refresh.result?.launcher?.first?.name == "Timer" && refresh.result?.launcher?.first?.hidden == true
+          && refresh.result?.packages.map(\.id) == ["733648008"])
+    guard let target = refresh.result?.packages.first else { fatalError("missing previous installer") }
+    var remove = BandInventorySession(.remove(target))
+    var wrong = remove
+    guard case .failed = wrong.receive(modelReply("M2552B1", firmware: "3.201.016")) else { fatalError("wrong firmware") }
+    check("confirmation triggers a fresh list", remove.receive(model) == listRequest)
+    for invalid in [listing([clock]), listing([clock, old, old]), listing([clock, faceItem(removable: false)]),
+                    listing([clock, faceItem(removable: nil)]), listing([clock, faceItem(version: 2)]),
+                    listing([clock, faceItem("733648008", "Other")]), listing([faceItem(active: true)]),
+                    listing([clock, faceItem(active: true)]), listing([old]), response(0, PBWriter())] {
+        var test = remove
+        guard case .failed = test.receive(invalid) else { fatalError("unsafe removal preflight") }
+        check("refused sessions cannot send a delete", test.receive(installed) == nil)
+    }
+    let deletion = Data([8, 4, 16, 2, 50, 11, 18, 9]) + Data("733648008".utf8)
+    check("delete just the confirmed ID, once", remove.receive(installed) == .command(deletion)
+          && remove.receive(installed) == nil && !remove.finishWithoutLauncher())
+    var negative = PBWriter(), mismatched = PBWriter()
+    negative.bool(4, false)
+    mismatched.string(2, "100")
+    for refused in [response(2, negative), response(2, mismatched), response(2, PBWriter(), status: 1)] {
+        var test = remove
+        guard case .failed = test.receive(refused) else { fatalError("negative delete response") }
+    }
+    var yes = PBWriter()
+    yes.bool(4, true)
+    check("positive response alone is not proof", remove.receive(response(2, yes)) == listRequest && !remove.confirmed)
+    for invalid in [installed, listing([]), listing([clock]), listing([faceItem("101", "Other", active: true), faceItem("100", "Clock")])] {
+        var test = remove
+        guard case .failed = test.receive(invalid) else { fatalError("missing or changed readback") }
+    }
+    check("only selected ID disappeared", remove.receive(listing([clock, other])) == launcherRequest
+          && remove.finishWithoutLauncher() && remove.confirmed && remove.result?.packages.isEmpty == true)
+    var all = BandInventorySession(.refresh)
+    _ = all.receive(model)
+    _ = all.receive(listing([clock, faceItem("733648006", "ByteBlock"), faceItem("733648007", "ByteBlock"),
+                             old, faceItem("733648009", "ByteBlock"), faceItem("733648010", "ByteBlock Installer"),
+                             faceItem("733648011", "Minutape"), faceItem("733648012", "Minutape Installer"),
+                             faceItem("733648013", "Minutape Installer"),
+                             faceItem("733648014", "Minutape Installer", removable: nil)]))
+    _ = all.receive(PBMessage(MiAuth.systemGet(29))!)
+    check("unavailable launcher preserves the cleanup list", all.confirmed && all.result?.launcher == nil
+          && all.result?.packages.count == 9 && all.result?.packages.last?.removable == false)
+
+    section("return from installer to clock")
+    let stuck = faceItem("733648012", "Minutape Installer", active: true)
+    let regular = faceItem("100", "Clock", removable: false)
+    var activeSetup = BandInventorySession(.refresh)
+    _ = activeSetup.receive(model)
+    let activePackage = faceItem(setup.id, setup.title, active: true)
+    check("the current installer can return to a clock and cannot be deleted while active",
+          activeSetup.receive(listing([activePackage, regular])) == launcherRequest &&
+          activeSetup.result?.installerActive == true && activeSetup.result?.clocks.first?.id == "100" &&
+          activeSetup.result?.packages.first?.removable == false)
+    for id in ["733648015", "733648019", "733648020", "733648021", "733648022",
+               "733648023", "733648024", "733648025", "733648026", "733648027", "733648028"] {
+        var previous = BandInventorySession(.refresh)
+        _ = previous.receive(model)
+        _ = previous.receive(listing([clock, faceItem(id, "Minutape Installer")]))
+        check("previous installer \(id) remains removable when inactive",
+              previous.result?.packages.first?.removable == true)
+    }
+    for (id, name) in [("733648016", "ByteBlock Installer"), ("733648018", "Probe Installer")] {
+        let previous = BandInventorySession.faces(listing([clock, faceItem(id, name)]))?.inventory
+        check("retired diagnostic \(id) remains removable but cannot be bundled",
+              previous?.packages.first?.removable == true && TimerSetup(rawValue: id) == nil)
+    }
+    let before = listing([stuck, regular, old, other])
+    var read = BandInventorySession(.refresh)
+    _ = read.receive(model)
+    _ = read.receive(before)
+    guard let choice = read.result?.clocks.first else { fatalError("missing return path") }
+    check("old active installer offers only the regular clock", read.result?.clocks.map(\.id) == ["100"]
+          && read.result?.installerActive == true)
+    var restore = BandInventorySession(.restore(choice))
+    check("refresh before changing clock", restore.receive(model) == listRequest)
+    for changed in [listing([stuck]), listing([clock, old]), listing([stuck, faceItem("100", "Changed", removable: false)])] {
+        var test = restore
+        guard case .failed = test.receive(changed) else { fatalError("stale recovery choice") }
+    }
+    let change = Data([8, 4, 16, 1, 50, 5, 18, 3, 49, 48, 48])
+    check("switch only, never upload or remove", restore.receive(before) == .command(change)
+          && restore.receive(response(2, yes)) == nil)
+    var rejected = restore
+    guard case .failed = rejected.receive(response(1, negative)) else { fatalError("clock refusal") }
+    check("switch needs new list", restore.receive(response(1, yes)) == listRequest && !restore.confirmed)
+    var unchanged = restore
+    guard case .failed = unchanged.receive(before) else { fatalError("installer still active") }
+    let after = listing([faceItem("733648012", "Minutape Installer"), faceItem("100", "Clock", active: true, removable: false)])
+    check("clock confirmed; old package can now be removed", restore.receive(after) == launcherRequest
+          && restore.finishWithoutLauncher() && restore.result?.packages.first?.removable == true)
+
+    section("finish setup")
+    var transfer = WatchFaceSession()
+    let current = faceItem(setup.id, setup.title)
+    let prior = faceItem("100", "Clock")
+    let activated = listing([prior, activePackage, old])
+    _ = transfer.receive(model, face: setup)
+    for invalid in [listing([clock, faceItem(setup.id, "Other")]), listing([clock, current, current]),
+                    listing([stuck, current]), listing([activePackage, prior]), listing([])] {
+        var test = transfer
+        guard case .failed = test.receive(invalid, face: setup), !test.confirmed, test.setupReturn == nil else {
+            fatalError("unsafe installer activation")
+        }
+    }
+    _ = transfer.receive(listing([clock, current, old]), face: setup)
+    _ = transfer.receive(response(1, yes), face: setup)
+    check("no return before activation readback", transfer.setupReturn == nil)
+    for changed in [listing([activePackage, old]), listing([prior, faceItem(setup.id, "Other", active: true)]),
+                    listing([clock, current, old])] {
+        var stale = transfer
+        guard case .failed = stale.receive(changed, face: setup), !stale.confirmed, stale.setupReturn == nil else {
+            fatalError("unverified installer readback")
+        }
+    }
+    guard transfer.receive(activated, face: setup) == .done, let receipt = transfer.setupReturn else {
+        fatalError("missing verified setup return")
+    }
+    var keep = BandInventorySession(.finishSetup(receipt))
+    check("finish rechecks identity", keep.receive(model) == listRequest)
+    for changed in [listing([prior, stuck]), listing([clock, current]), listing([activePackage, faceItem("100", "Other")])] {
+        var test = keep
+        guard case .failed = test.receive(changed) else { fatalError("stale setup switched clock") }
+    }
+    check("finish returns to the actual prior clock", keep.receive(activated) == .command(change)
+          && keep.receive(response(1, yes)) == listRequest)
+    for changed in [activated, listing([clock, current]), listing([clock, old]), listing([clock, old, faceItem(setup.id, setup.title, version: 2)])] {
+        var test = keep
+        guard case .failed = test.receive(changed) else { fatalError("unverified installer retention") }
+    }
+    let retained = listing([clock, old, current])
+    check("finish retains both packages without a delete", keep.receive(retained) == launcherRequest
+          && keep.finishWithoutLauncher() && keep.result?.packages.map(\.id) == ["733648008", setup.id])
+
+    section("reopen saved Minutape after reboot")
+    guard let timer = setup.setup, let pair = keep.result?.savedSetup(for: timer) else { fatalError("missing saved setup") }
+    var reopen = BandInventorySession(.reopenSetup(pair))
+    var wrongBuild = reopen
+    guard case .failed = wrongBuild.receive(modelReply("M2552B1", firmware: "3.201.016")) else { fatalError("wrong build") }
+    check("restore checks current storage before switching", reopen.receive(model) == listRequest)
+    for changed in [activated, listing([clock, old]), listing([clock, current, current]),
+                    listing([clock, faceItem(setup.id, "Other")]), listing([clock, faceItem(setup.id, setup.title, version: 2)]),
+                    listing([clock, faceItem(setup.id, setup.title, removable: false)]),
+                    listing([faceItem("101", "Other", active: true), current])] {
+        var test = reopen
+        guard case .failed = test.receive(changed) else { fatalError("stale restore must not transfer or activate") }
+    }
+    let activate = Data([8, 4, 16, 1, 50, 11, 18, 9]) + Data(setup.id.utf8)
+    check("restore sends only activation and readback", reopen.receive(retained) == .command(activate)
+          && reopen.receive(response(1, yes)) == listRequest && reopen.setupReturn == nil)
+    for changed in [retained, listing([activePackage, old]), listing([prior, activePackage]),
+                    listing([prior, old, faceItem(setup.id, setup.title, active: true, version: 2)])] {
+        var test = reopen
+        guard case .failed = test.receive(changed) else { fatalError("unverified setup activation") }
+    }
+    check("verified restoration returns to the original clock just like first setup",
+          reopen.receive(activated) == .done && reopen.confirmed && reopen.setupReturn == receipt)
 }
 
 // MARK: - Probe

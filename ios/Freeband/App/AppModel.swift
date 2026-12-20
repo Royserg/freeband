@@ -16,7 +16,10 @@ final class AppModel: ObservableObject {
     let context: ModelContext
     let ingest: ActivityIngest
     var settingUpBand = false
-    @Published private(set) var watchFaceResult: [UUID: String] = [:]
+    @Published private(set) var faceResults: [UUID: String] = [:]
+    @Published private(set) var inventories: [UUID: BandInventory] = [:]
+    @Published private(set) var inventoryResults: [UUID: String] = [:]
+    @Published private(set) var pendingSetup: [UUID: BandInventory.SetupReturn] = [:]
 
     /// Local midnight of the current day; changes at midnight and on clock/time-zone changes.
     @Published private(set) var today = Calendar.current.startOfDay(for: Date())
@@ -119,15 +122,28 @@ final class AppModel: ObservableObject {
 
     func start(_ band: Band, _ purpose: BandLink.Purpose, selectedPeripheral: UUID? = nil) {
         guard !settingUpBand else { return }
+        if purpose.catalog != nil {
+            guard !isDemo, !link.phase.isBusy else { return }
+            if case .inventory(let request) = purpose {
+                if case .finishSetup(let receipt) = request, pendingSetup[band.id] != receipt { return }
+                if request != .checkQuickApps { inventories[band.id] = nil }
+                inventoryResults[band.id] = nil
+            } else {
+                pendingSetup[band.id] = nil
+                inventories[band.id] = nil
+                inventoryResults[band.id] = nil
+                faceResults[band.id] = nil
+            }
+        }
         guard var target = target(for: band) else {
-            if purpose.face != nil {
-                watchFaceResult[band.id] = String(localized: "Pair this band before applying a watch face.")
+            if purpose.catalog == .nativeApps {
+                inventoryResults[band.id] = String(localized: "Pair this band before reading its apps.")
+            } else if purpose.face != nil {
+                faceResults[band.id] = String(localized: "Pair this band before applying a watch face.")
             }
             return
         }
-        if purpose.face != nil {
-            guard !link.phase.isBusy else { return }
-            watchFaceResult[band.id] = nil
+        if purpose.catalog != nil {
             UIApplication.shared.isIdleTimerDisabled = true
         }
         if purpose == .check { target.selectedPeripheral = selectedPeripheral }
@@ -258,7 +274,7 @@ final class AppModel: ObservableObject {
     /// (docs/STAY-CONNECTED.md section 3).
     func enterBackground() {
         scheduleBackgroundRefresh()
-        if link.phase.isBusy, link.phase != .live, link.purpose.face == nil {
+        if link.phase.isBusy, link.phase != .live, link.purpose.catalog == nil {
             Task { await self.finishInBackground() }
         } else {
             stop()
@@ -357,13 +373,51 @@ final class AppModel: ObservableObject {
     /// `lastSyncAt` moves only on a complete session. Files that arrived are parsed whatever the
     /// outcome; webhooks get `sync.completed` or `sync.partial`, nothing on failure.
     private func sessionEnded(_ id: UUID, _ outcome: BandLink.Outcome) {
-        if let face = link.purpose.face {
+        if case .inventory(let request) = link.purpose {
             UIApplication.shared.isIdleTimerDisabled = false
             switch outcome {
-            case .complete: watchFaceResult[id] = String(localized: "The band confirmed \(face.title) is active.")
-            case .failed(let error): watchFaceResult[id] = error.message
-            case .partial(let reason): watchFaceResult[id] = reason
+            case .complete:
+                if request == .checkQuickApps {
+                    inventoryResults[id] = link.inventory?.quickAppSummary
+                    return
+                }
+                if case .reopenSetup = request, let receipt = link.setupReturn {
+                    pendingSetup[id] = receipt
+                    inventoryResults[id] = String(localized: "Tap Install once on the band. Open the app from Apps before finishing setup.")
+                    return
+                }
+                inventories[id] = link.inventory
+                if let receipt = pendingSetup[id], link.inventory?.packages.contains(receipt.installer) != true {
+                    pendingSetup[id] = nil
+                }
+                if case .remove(let package) = request {
+                    inventoryResults[id] = String(localized: "Removed \(package.name) · \(package.id).")
+                } else if case .restore(let clock) = request {
+                    inventoryResults[id] = String(localized: "The band confirmed \(clock.name) is active.")
+                } else if case .finishSetup(let receipt) = request {
+                    inventoryResults[id] = String(localized: "Restored \(receipt.clock.name). The installer is saved for the next reboot.")
+                }
+            case .failed(let error): inventoryResults[id] = error.message
+            case .partial(let reason): inventoryResults[id] = reason
             }
+            return
+        }
+        if let face = link.purpose.face {
+            UIApplication.shared.isIdleTimerDisabled = false
+            let message: String
+            switch outcome {
+            case .complete:
+                if face.isSetup {
+                    pendingSetup[id] = link.setupReturn
+                    message = String(localized: "Tap Install once on the band. Open the app from Apps before finishing setup.")
+                } else {
+                    message = String(localized: "The band confirmed \(face.title) is active.")
+                }
+            case .failed(let error): message = error.message
+            case .partial(let reason): message = reason
+            }
+            if face.isSetup { inventoryResults[id] = message }
+            else { faceResults[id] = message }
             return
         }
         if let sent = sleepWriteBack, sent.bandID == id {

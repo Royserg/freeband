@@ -446,9 +446,13 @@ final class MacAppModel: ObservableObject {
         session(.notify, on: id, purpose: .send([command]))
     }
 
-    func apply(_ face: PixelFace, to id: UUID) {
-        guard selection == id else { return }
-        session(.watchFace(face), on: id, purpose: .watchFace(face.install))
+    func apply(_ face: WatchFaceInstall, to id: UUID) {
+        guard selection == id, let design = face.builtIn else { return }
+        session(.watchFace(design), on: id, purpose: .watchFace(face))
+    }
+
+    func checkQuickApps(_ id: UUID) {
+        session(.checkQuickApps, on: id, purpose: .inventory(.checkQuickApps))
     }
 
     func readSettings(_ id: UUID) {
@@ -662,7 +666,8 @@ final class MacAppModel: ObservableObject {
         running = nil
         var facts = current.facts
         if current.action.isPairing { facts.status = link?.macPairingStatus ?? "" }
-        if current.loggedIn, current.action.face == nil, let history {
+        if current.action == .checkQuickApps { facts.quickAppSummary = link?.inventory?.quickAppSummary }
+        if current.loggedIn, current.action.catalog == nil, let history {
             do {
                 try history.finish(id)
             } catch {
@@ -685,7 +690,7 @@ final class MacAppModel: ObservableObject {
             let status = link?.macPairingStatus ?? ""
             return status.isEmpty ? "Connecting to the band…" : status
         }
-        if current.action.face != nil, let progress = link?.faceProgress { return progress.status }
+        if current.action.catalog != nil, let progress = link?.faceProgress { return progress.status }
         switch link?.phase {
         case .searching: return "Looking for the band…"
         case .connecting: return "Connecting…"

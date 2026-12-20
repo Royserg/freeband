@@ -1,9 +1,35 @@
 import Foundation
 
+enum BandCatalog: Hashable {
+    case watchFaces, nativeApps
+}
+
+enum TimerSetup: String, CaseIterable {
+    case minutape = "733648029"
+    case minutapeClang = "733648030"
+
+    static let minutapeVersion = "1.1"
+
+    var appName: String { "Minutape" }
+    var title: String { appName + " Installer" }
+
+    static func bundled(_ data: Data) -> WatchFaceInstall? {
+        guard data.count > 0x100, data.starts(with: [0x5A, 0xA5, 0x34, 0x12]),
+              let setup = allCases.first(where: { data[40..<50].elementsEqual(($0.rawValue + "\0").utf8) }),
+              data[104...].starts(with: (setup.title + "\0").utf8) else { return nil }
+        return WatchFaceInstall(id: setup.rawValue, title: setup.title, package: data)
+    }
+}
+
 struct WatchFaceInstall: Equatable, Sendable {
     let id: String
     let title: String
     let package: Data
+
+    var setup: TimerSetup? { TimerSetup(rawValue: id) }
+    var isSetup: Bool { setup != nil }
+
+    var builtIn: PixelFace? { PixelFace.allCases.first { $0.id == id } }
 }
 
 /// The pixel-art watch faces Freeband builds for a Band 10 Pro (336 × 480), as the band's native
@@ -35,34 +61,22 @@ enum PixelFace: String, CaseIterable, Identifiable, Sendable {
     /// The file to upload as a watch face (upload type 16).
     func package() -> Data {
         let art = PixelFaceArt.of(self)
-        let faces = [art.normal, art.alwaysOn].map { layer in
-            let scale = PixelFaceArt.scale
-            var lists = [layer.digits]
-            if !layer.metrics.isEmpty { lists.append(layer.metrics) }
-            var widgets = PixelFaceFile.Widget.clock(x: PixelFaceArt.hourColumn * scale,
-                                                     minuteX: PixelFaceArt.minuteColumn * scale, y: art.digitRow * scale)
-            if !layer.metrics.isEmpty {
-                for reading in PixelFaceArt.readings {
-                    widgets.append(.reading(reading.source, places: reading.places, list: 1,
-                                            center: reading.center * scale, y: PixelFaceArt.readingRow * scale))
-                }
-            }
-            return PixelFaceFile.Face(
-                scene: PixelFaceFile.Image(layer.scene, scale: scale),
-                lists: lists.map { cells in cells.map { PixelFaceFile.Image($0, scale: scale) } },
-                widgets: widgets)
-        }
+        let faces = [art.normal, art.alwaysOn].map { PixelFaceFile.Face.clock(art, $0) }
         let preview = PixelFaceFile.Image(
             width: Self.width, height: Self.height,
-            pixels: art.screen(art.normal, hour: PixelFaceArt.previewHour, minute: PixelFaceArt.previewMinute))
+            pixels: normalPixels(hour: PixelFaceArt.previewHour, minute: PixelFaceArt.previewMinute))
         return PixelFaceFile.data(id: id, name: title, faces: faces, preview: preview)
     }
 
     /// The face as the band draws it at a time: 336 × 480 bytes, row by row from the top-left,
     /// 0 black to 255 white. The band's rounded corners and its notification dot are not drawn.
     func preview(hour: Int, minute: Int) -> Data {
+        Self.greys(normalPixels(hour: hour, minute: minute))
+    }
+
+    private func normalPixels(hour: Int, minute: Int) -> [UInt8] {
         let art = PixelFaceArt.of(self)
-        return Self.greys(art.screen(art.normal, hour: hour, minute: minute))
+        return art.screen(art.normal, hour: hour, minute: minute)
     }
 
     /// The always-on face of the same file, in the same form as `preview(hour:minute:)`.
@@ -126,10 +140,28 @@ enum PixelFaceFile {
         let scene: Image
         let lists: [[Image]]
         let widgets: [Widget]
+        var resources: [[UInt8]] = []
         var widgetCount: Int { widgets.count }
-        var elementCount: Int { 1 + widgetCount }
-        var definitionsSize: Int { (elementCount + 1 + lists.count + widgetCount) * definitionSize }
+        var elementCount: Int { 1 + widgetCount + (resources.isEmpty ? 0 : 1) }
+        var definitionsSize: Int { (elementCount + 1 + lists.count + resources.count + widgetCount) * definitionSize }
         var propertiesSize: Int { elementCount * elementSize + widgetCount * numberWidgetSize }
+
+        static func clock(_ art: PixelFaceArt, _ layer: PixelFaceArt.Layer) -> Face {
+            let scale = PixelFaceArt.scale
+            var lists = [layer.digits]
+            if !layer.metrics.isEmpty { lists.append(layer.metrics) }
+            var widgets = Widget.clock(x: PixelFaceArt.hourColumn * scale,
+                                       minuteX: PixelFaceArt.minuteColumn * scale, y: art.digitRow * scale)
+            if !layer.metrics.isEmpty {
+                for reading in PixelFaceArt.readings {
+                    widgets.append(.reading(reading.source, places: reading.places, list: 1,
+                                            center: reading.center * scale, y: PixelFaceArt.readingRow * scale))
+                }
+            }
+            return Face(scene: Image(layer.scene, scale: scale),
+                        lists: lists.map { cells in cells.map { Image($0, scale: scale) } },
+                        widgets: widgets)
+        }
     }
 
     private static let mainHeaderSize = 0xA8
@@ -142,6 +174,7 @@ enum PixelFaceFile {
         case element = 0
         case image = 2
         case imageList = 3
+        case resource = 5
         case widget = 7
     }
 
@@ -171,6 +204,7 @@ enum PixelFaceFile {
             offset += sceneBlocks[index].count
             digitsStart.append(offset)
             for block in digitBlocks[index] { offset += block.count }
+            for block in faces[index].resources { offset += block.count }
         }
 
         var out = [UInt8]()
@@ -196,7 +230,7 @@ enum PixelFaceFile {
             out += le32(0)
             out += le32(index == 0 ? previewStart : 0)
             let face = faces[index]
-            for count in [face.elementCount, 0, 1, face.lists.count, 0, 0, 0, face.widgetCount, 0, 0] {
+            for count in [face.elementCount, 0, 1, face.lists.count, 0, face.resources.count, 0, face.widgetCount, 0, 0] {
                 out += le32(count) + le32(table)
                 table += count * definitionSize
             }
@@ -216,12 +250,17 @@ enum PixelFaceFile {
                 out += definition(list, .imageList, at: start, length: block.count)
                 start += block.count
             }
+            for (i, block) in face.resources.enumerated() {
+                out += definition(i, .resource, at: start, length: block.count)
+                start += block.count
+            }
             for widget in 0..<face.widgetCount {
                 out += definition(widget, .widget, at: widgets + widget * numberWidgetSize, length: numberWidgetSize)
             }
 
             // Element properties, in drawing order.
             out += element(.image, 0, x: 0, y: 0)
+            if !face.resources.isEmpty { out += element(.resource, 0, x: 0, y: 0) }
             for (i, widget) in face.widgets.enumerated() {
                 out += element(.widget, i, x: widget.x, y: widget.y)
             }
@@ -239,6 +278,7 @@ enum PixelFaceFile {
             out += sceneBlocks[index]
             precondition(out.count == digitsStart[index])
             for block in digitBlocks[index] { out += block }
+            for block in face.resources { out += block }
         }
         precondition(out.count == offset)
         return Data(out)

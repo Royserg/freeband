@@ -41,8 +41,9 @@ python3 tests/face-transfer/reference.py > "$OUT/vectors"
 "$OUT/transfer" "$OUT/vectors"
 
 echo "== link"
+sh ../band/byteblock/build.sh "$OUT/Minutape"
 $SWIFTC $F/Band/*.swift $F/Data/*.swift $F/Analytics/*.swift tests/link/main.swift -o "$OUT/link"
-"$OUT/link"
+"$OUT/link" "$OUT/Minutape/MinutapeSetup.face"
 
 echo "== app"
 $SWIFTC $F/Band/*.swift $F/Data/*.swift $F/Analytics/*.swift Sources/MacCredentials.swift Sources/MacAppLogic.swift \

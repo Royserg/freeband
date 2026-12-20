@@ -18,7 +18,8 @@ struct MacControlsPane: View {
             }
         }
         result
-        watchFaces
+        catalog(.watchFaces)
+        catalog(.nativeApps)
         MacColumns {
             VStack(spacing: MacSpace.s) {
                 clock
@@ -44,18 +45,35 @@ struct MacControlsPane: View {
         }
     }
 
-    private var watchFaces: some View {
+    private func catalog(_ catalog: BandCatalog) -> some View {
+        let apps = catalog == .nativeApps
         let current = model.running
-        let applying = current?.band == band.id ? current?.action.face : nil
+        let action = current?.band == band.id ? current?.action : nil
+        let applying = action?.catalog == catalog ? action?.face : nil
         let result = model.sessions[band.id]
-        let previous = result?.action.face != nil ? result?.verdict.detail : nil
-        return MacCard(title: "Watch faces", systemImage: "applewatch.watchface",
-                       note: "Band 10 Pro · 336 × 480 · Live clock") {
-            FaceGallery(canApply: ready, applying: applying,
-                        status: applying == nil ? previous : model.progress(for: band.id),
-                        percent: current?.releasing == true ? nil : model.link?.faceProgress?.percent,
-                        apply: { model.apply($0, to: band.id) }, stop: model.stop)
-                .id(band.id)
+        let previous = result?.action.catalog == catalog ? result?.verdict.detail : nil
+        return MacCard(title: apps ? "Native apps" : "Watch faces",
+                       systemImage: apps ? "square.grid.2x2" : "applewatch.watchface",
+                       note: "Band 10 Pro · 336 × 480") {
+            if apps {
+                Text("Use Freeband on iPhone for experimental Minutape setup. This check only reads the separate Xiaomi Quick App list.")
+                    .foregroundStyle(.secondary)
+                if action == .checkQuickApps {
+                    if let progress = model.progress(for: band.id) { MacProgressLine(text: progress) }
+                    Button("Stop", action: model.stop).buttonStyle(.macDestructive)
+                } else {
+                    if let previous { Text(previous) }
+                    Button("Check Quick Apps") { model.checkQuickApps(band.id) }
+                        .buttonStyle(.macPrimary)
+                        .disabled(!ready)
+                }
+            } else {
+                FaceGallery(canApply: ready, applying: applying,
+                            status: applying == nil ? previous : model.progress(for: band.id),
+                            percent: current?.releasing == true ? nil : model.link?.faceProgress?.percent,
+                            apply: { model.apply($0, to: band.id) }, stop: model.stop)
+                    .id(band.id)
+            }
         }
     }
 

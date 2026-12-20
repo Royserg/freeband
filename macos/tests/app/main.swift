@@ -202,6 +202,12 @@ do {
     check("stopping after login does not claim installation", cancelled.tone != .good && cancelled.detail == "Stopped")
     let applied = MacAppLogic.verdict(action, .complete, Facts())
     check("confirmed face is identified, not counted as a sync", applied.tone == .good && applied.detail.contains(PixelFace.plus.title))
+    let probe = MacAppLogic.verdict(.checkQuickApps, .complete, Facts(quickAppSummary: "2 packages"))
+    check("an app list is not an installed face or a completed install",
+          probe.tone == .info && probe.detail == "2 packages" && MacAction.checkQuickApps.face == nil
+          && MacAction.checkQuickApps.catalog == .nativeApps && action.catalog == .watchFaces)
+    let unavailable = MacAppLogic.verdict(.checkQuickApps, .failed(.appInventory("No response")), Facts())
+    check("no app reply is an error", unavailable.tone == .error && unavailable.detail == "No response")
 
     let sent = MacAppLogic.verdict(.findBand(start: true), .complete, Facts())
     check("a command is sent, not confirmed", sent.title == "Sent" && sent.tone == .info && sent.detail.contains("does not confirm"))

@@ -6,7 +6,7 @@ struct FaceGallery: View {
     let applying: PixelFace?
     let status: String?
     let percent: Int?
-    let apply: (PixelFace) -> Void
+    let apply: (WatchFaceInstall) -> Void
     let stop: () -> Void
 
     @State private var selection = PixelFace.plus
@@ -16,7 +16,7 @@ struct FaceGallery: View {
     var body: some View {
         VStack(spacing: 16) {
             TimelineView(.everyMinute) { clock in
-                previews.task(id: Int(clock.date.timeIntervalSince1970 / 60)) { await render(clock.date) }
+                previews.task(id: Int(clock.date.timeIntervalSince1970 / 60)) { await renderFaces(clock.date) }
             }
             if face == .plus {
                 Text("Steps, heart rate and battery are examples here. The watch face uses the band’s readings.")
@@ -26,22 +26,26 @@ struct FaceGallery: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             FaceActions(title: face.title, canApply: canApply, applying: applying != nil,
-                        status: status, percent: percent, apply: { apply(selection) }, stop: stop)
+                        status: status, percent: percent, apply: { apply(selection.install) }, stop: stop)
         }
         .frame(maxWidth: .infinity)
+    }
+
+    private var largePreview: some View {
+        screen(face, radius: 42)
+            .frame(maxWidth: 196)
+            .padding(7)
+            .background(.black, in: RoundedRectangle(cornerRadius: 48, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 48, style: .continuous)
+                .strokeBorder(.linearGradient(colors: [.gray, .black, .gray], startPoint: .topLeading,
+                                              endPoint: .bottomTrailing), lineWidth: 2))
+            .accessibilityLabel(Text(face.title))
     }
 
     private var previews: some View {
         VStack(spacing: 20) {
             #if os(iOS)
-            screen(face, radius: 42)
-                .frame(maxWidth: 196)
-                .padding(7)
-                .background(.black, in: RoundedRectangle(cornerRadius: 48, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 48, style: .continuous)
-                    .strokeBorder(.linearGradient(colors: [.gray, .black, .gray], startPoint: .topLeading,
-                                                  endPoint: .bottomTrailing), lineWidth: 2))
-                .accessibilityLabel(Text(face.title))
+            largePreview
             #endif
             HStack(alignment: .top, spacing: 8) {
                 ForEach(PixelFace.allCases) { item in
@@ -83,7 +87,7 @@ struct FaceGallery: View {
             .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
     }
 
-    private func render(_ date: Date) async {
+    private func renderFaces(_ date: Date) async {
         let time = Calendar.current.dateComponents([.hour, .minute], from: date)
         guard var hour = time.hour, let minute = time.minute else { return }
         if !MiAuth.phoneUses24Hour { hour = (hour + 11) % 12 + 1 }
@@ -138,7 +142,7 @@ struct FaceActions: View {
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                Button(String(localized: "Apply \(title)")) { confirming = true }
+                Button("Apply \(title)") { confirming = true }
                     #if os(macOS)
                     .buttonStyle(.macPrimary)
                     #else

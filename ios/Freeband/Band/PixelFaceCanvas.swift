@@ -40,7 +40,6 @@ struct PixelFaceCanvas: Sendable {
         if Self.dithered(x, y, amount) { set(x, y, level) }
     }
 
-
     /// Draws sprite rows: a digit 0 to 5 sets that level, any other character leaves the pixel.
     mutating func stamp(_ rows: [String], _ x: Int, _ y: Int) {
         for (dy, row) in rows.enumerated() {
@@ -55,7 +54,6 @@ struct PixelFaceCanvas: Sendable {
             for px in 0..<other.width { set(x + px, y + py, other.levels[py * other.width + px]) }
         }
     }
-
 
     /// Fills every column from its top in `tops` down to `bottom`: a silhouette from a height list.
     mutating func silhouette(_ tops: [Int], bottom: Int, _ level: UInt8) {
@@ -264,9 +262,11 @@ struct PixelFaceArt: Sendable {
     /// The top of the digit cells.
     let digitRow: Int
 
-    /// The art of a face. It is drawn at the first use and kept.
     static func of(_ face: PixelFace) -> PixelFaceArt {
-        face == .plus ? plus : moonrise
+        switch face {
+        case .plus: plus
+        case .moonrise: moonrise
+        }
     }
 
     private static let moonrise = PixelFaceArt(drawing: .moonrise)

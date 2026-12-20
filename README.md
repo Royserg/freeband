@@ -154,6 +154,8 @@ What it does, each only when you ask:
 - **First setup for `SERVER_PSK`**: on the band’s initial setup screen, select it in Freeband, open **Key & pairing → Pair with Xiaomi**, review the warning and select the Xiaomi account region. Choose **Sign in and pair**. Scan the Mac’s QR code with the phone camera or open Xiaomi’s sign-in page in the browser. Confirm Bluetooth and band prompts only for your device. Compare any numbers before approving. Freeband sends device identifiers and pairing messages to Xiaomi, reads the account device list to locate this band’s key, and discards the sign-in session. Your browser may stay signed in. Never share the QR code or link. If key retrieval fails, use the key-only action in the same sheet instead of pairing again. After pairing, try Overview → Check and Sync offline.
 - **With a key**: check, live statistics, sync, history with JSON export, clock, find, a notification and the health monitoring settings. A sync never acknowledges a file, so the band deletes nothing.
 - **Controls → Watch faces**: preview and apply the built-in faces.
+- **Controls → Native apps** (iPhone: **Band → Native apps**): check the Quick App list. This is separate from the native module loader.
+  iPhone only, Band 10 Pro Global 3.201.026: [Minutape setup](docs/BYTEBLOCK.md) uses one clock slot. Reboot the band before updating. Tap Install once on the band and open the 25 icon from Apps. **Finish setup and keep installer** returns to your clock. After a reboot, use **Refresh list → Restore Minutape** to reopen the saved installer without a transfer, or select it on the band. Experimental: loading twice can crash the band.
 
 ### Pixel watch faces
 

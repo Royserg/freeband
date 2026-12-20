@@ -28,9 +28,9 @@ Date: 2026-12-18. **Nothing here is measured on a band yet**; section 9 lists wh
 
 ## 1. Scope
 
-In: one file of upload type 16 (a watch face), from the installed list to the active face.
+In: install and activate one file of upload type 16; read the installed list and remove a confirmed Freeband timer package on iPhone.
 
-Out: deletion (`4/2`), resume of an interrupted transfer, compression, the other upload types
+Out: bulk deletion, resume of an interrupted transfer, compression, the other upload types
 (firmware 32, face image 48, icon 50, font 53, quick app 64), face editing (`4/10`–`4/13`), `.mwz`
 zip packages, the login, framing and acknowledgement of frames (`FB/Band/BandLink.swift`).
 
@@ -104,6 +104,19 @@ channel 2: part 1 … part n         →    (each frame acknowledged by the tran
   subtype 0 [AB] `ABC/device/xiaomi/components/resource.rs:97-100`.
 - An empty repeated field has no bytes, so a band without faces can answer with an empty
   `watchfaceList`, or with none [UNVERIFIED].
+
+### 4.1.1 Installed packages and launcher entries
+
+- [CODE] `ABP/wear_watch_face.proto:9-38,78-103`, `X/services/XiaomiWatchfaceService.java:72-85,168-199`: remove one face with `4/2`, payload `watchface(6).id(2)` (string). The reply may carry `watchface(6).success(4)`. Request `4/0` again after the answer. A Bluetooth acknowledgement is not confirmation of deletion.
+- [CODE] `ABP/wear_system.proto:72-73,399-411`, `X/services/XiaomiSystemService.java:92-93,139,207-208,544-672`, `CAPABILITIES.md` §10.5: `2/29` without a payload reads the ordered launcher list. `system(4).app_list(10).list(1)[]` has string ID 1, name 2, optional hidden 3, persistent 4 and in-more 6. This is **not** a module inventory. `2/30` replaces the whole launcher and is not an uninstall command. Freeband does not send it. Quick apps (`20/0`, §13.3) are a different format.
+- [FB] `BYTEBLOCK.md` §Native installer: with prefix `733648`, ByteBlock faces end in 006, 007 and 009 and installers in 008 and 010. Minutape used 011 (face), 012–015 and 017 (installers). The ByteBlock comparison uses 016; Probe uses 018. Minutape builds 22–25 used 019/020, 021/022, 023/024 and 025/026 respectively. Minutape 1.0 used 027/028 and 1.1 uses 029/030 (GNU/Xcode-only). Match exact ID and name for cleanup. The gallery has no timer face.
+- [UNVERIFIED] To recover from an active installer, offer named installed clocks, not timer packages. On selection re-read `4/0`, require the installer still active and the chosen clock still present, send `4/1` with its ID, and verify it is the unique active face in another `4/0` (§7 steps 7–9). No upload or deletion during recovery. The launcher list is separate: show whether it reports Minutape, including a hidden entry; absence does not prove load failure.
+- [UNVERIFIED] After the V2 model check, read `4/0`, then `2/29`. Keep a valid package result if the launcher list is unavailable. Never infer a running app from a face. The separate Quick App check in `BYTEBLOCK.md` does not use the face service.
+- [MEASURED] 2026-12-20, Global 3.201.026: the owner opened Probe from Apps even though Manage apps said “No available apps”. Neither that screen nor the phone’s list can rule out a working launcher icon.
+- [FB] First setup on Global 3.201.026 requires a complete `4/0` list and an identifiable active clock before preparation or activation. The installer ID alone is not its identity. Refuse a collision with a different or missing name. Require the correct active installer and the original clock on readback; never treat a mismatched package as an invitation to run it.
+- [FB] Keep setup for the next reboot. Record the prior clock from `4/0` and the active installer from the verified list. Finish checks the model, build, installer and clock again, sends `4/1` for that clock, and verifies it is active, IDs unchanged and the same installer now inactive. No `4/2` unless the wearer separately requests removal.
+- [FB] Restore after reboot uses only an existing Minutape installer matching the bundled ID and name. After user confirmation, check `2/2` and a fresh `4/0` for that exact inactive package (including reported version and flags) and a regular active clock. Send `4/1` for the installer, then verify with `4/0` that the same package is active and the prior clock is still available. Never fall back to upload, deletion or a second load attempt. Activation does not prove a native app is running.
+- [UNVERIFIED] For a single confirmed removal on Global 3.201.026, re-read `4/0` in the same session. Require unique IDs, one active face and a matching inactive timer package with explicit removal permission. Refuse changed identity, version or flags. Send `4/2` once. Reject refusal or false success. Only report removal after another complete `4/0` shows exactly the other IDs and the same active face. Check the flag values, delete reply and final list on hardware. If interrupted, refresh before deciding whether to remove again.
 
 ### 4.2 Prepare: `4/4`
 
