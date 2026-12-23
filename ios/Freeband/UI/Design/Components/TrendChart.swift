@@ -111,8 +111,9 @@ enum TrendMetric: String, CaseIterable, Identifiable, Sendable {
 
 /// A metric over 7, 30 or 90 days (90 shows weekly means). Header: title with unit, then the
 /// value line, the average until you drag across the chart, then the selected day (no floating
-/// tooltip). A dashed rule marks the average; on score charts the band thresholds are the
-/// y ticks and their gridlines. The y axis sits on the trailing edge with three ticks.
+/// tooltip). Square bars, or a stepped line with square points, over a dithered baseline. A dashed
+/// rule marks the average; on score charts the band thresholds are the y ticks and their
+/// gridlines. The y axis sits on the trailing edge with three ticks.
 struct TrendChart: View {
     enum Style {
         /// Header, value line, range control, axes and scrubbing.
@@ -134,7 +135,6 @@ struct TrendChart: View {
     var style: Style = .full
 
     @State private var selectedDate: Date?
-    @Environment(\.legibilityWeight) private var legibilityWeight
     @Environment(\.locale) private var locale
     @ScaledMetric(relativeTo: .caption) private var fullHeight: CGFloat = 168
 
@@ -283,9 +283,8 @@ struct TrendChart: View {
                             .foregroundStyle(.textSecondary)
                         Spacer(minLength: FBSpace.xs)
                         if let change = changeOnPreviousPeriod {
-                            Text("\(Image(systemName: change.symbol)) \(change.text)")
+                            Text("\(change.symbol.image(size: 12)) \(change.text)")
                                 .textStyle(.subhead)
-                                .imageScale(.small)
                                 .monospacedDigit()
                                 .foregroundStyle(.textSecondary)
                                 .accessibilityLabel(Text(change.spoken))
@@ -299,9 +298,7 @@ struct TrendChart: View {
                     .textStyle(.body)
                     .foregroundStyle(.textSecondary)
                     .frame(maxWidth: .infinity, minHeight: chartHeight, alignment: .center)
-                    .overlay(alignment: .bottom) {
-                        Rectangle().fill(.hairlineStrong).frame(height: FBStroke.hairline)
-                    }
+                    .overlay(alignment: .bottom) { baseline }
             } else {
                 chart(buckets: buckets, average: average, selected: selected)
             }
@@ -310,6 +307,11 @@ struct TrendChart: View {
     }
 
     private var chartHeight: CGFloat { style == .full ? fullHeight : 72 }
+
+    private var baseline: some View {
+        PixelPatch(fill: PixelFill(color: .hairlineStrong, dither: .half))
+            .frame(height: PixelMarks.cell * 2)
+    }
 
     /// The mean of the shown days against the mean of the same number of days before them.
     /// Nil when either side has fewer than 3 days, so for 90 days (the points go back 90).
@@ -375,7 +377,6 @@ struct TrendChart: View {
     }
 
     private func chart(buckets: [Bucket], average: Double?, selected: Bucket?) -> some View {
-        let bold = legibilityWeight == .bold
         let yDomain = domain(buckets, average: average)
         let bandTicks = ticks(yDomain)
         let lastKnown = buckets.last { $0.value != nil }
@@ -387,6 +388,7 @@ struct TrendChart: View {
                     BarMark(x: .value("Day", bucket.date, unit: bucketUnit),
                             y: .value(title, bucket.value ?? 0),
                             width: .ratio(0.5))
+                    .cornerRadius(0)
                     .foregroundStyle(tint.opacity(selected == nil || selected?.date == bucket.date ? 1 : 0.35))
                 }
             case .line:
@@ -395,27 +397,30 @@ struct TrendChart: View {
                              y: .value(title, bucket.value ?? 0),
                              series: .value("Run", bucket.run))
                     .foregroundStyle(tint)
-                    .lineStyle(StrokeStyle(lineWidth: FBStroke.chartLine, lineCap: .round, lineJoin: .round))
-                    .interpolationMethod(.linear)
+                    .lineStyle(StrokeStyle(lineWidth: FBStroke.chartLine, lineCap: .square, lineJoin: .miter))
+                    .interpolationMethod(.stepCenter)
                 }
-                // A run of one day has no line to draw: show it as a dot.
+                // A run of one day has no line to draw: show it as a point.
                 ForEach(runs.values.filter { $0.count == 1 }.compactMap(\.first)) { bucket in
                     PointMark(x: .value("Day", bucket.date, unit: bucketUnit), y: .value(title, bucket.value ?? 0))
                         .foregroundStyle(tint)
-                        .symbolSize(24)
+                        .symbol(.square)
+                        .symbolSize(36)
                 }
                 if selected == nil, let lastKnown, let value = lastKnown.value {
                     PointMark(x: .value("Day", lastKnown.date, unit: bucketUnit), y: .value(title, value))
                         .foregroundStyle(.surface)
-                        .symbolSize(140)
+                        .symbol(.square)
+                        .symbolSize(144)
                     PointMark(x: .value("Day", lastKnown.date, unit: bucketUnit), y: .value(title, value))
                         .foregroundStyle(tint)
+                        .symbol(.square)
                         .symbolSize(64)
                 }
             }
             if let average {
                 RuleMark(y: .value("Average", average))
-                    .lineStyle(StrokeStyle(lineWidth: FBStroke.hairline, dash: [3, 3]))
+                    .lineStyle(StrokeStyle(lineWidth: FBStroke.hairline, dash: [4, 4]))
                     .foregroundStyle(.textSecondary)
             }
             if let selected, let value = selected.value {
@@ -425,9 +430,11 @@ struct TrendChart: View {
                 if mark == .line {
                     PointMark(x: .value("Day", selected.date, unit: bucketUnit), y: .value(title, value))
                         .foregroundStyle(.surface)
-                        .symbolSize(140)
+                        .symbol(.square)
+                        .symbolSize(144)
                     PointMark(x: .value("Day", selected.date, unit: bucketUnit), y: .value(title, value))
                         .foregroundStyle(tint)
+                        .symbol(.square)
                         .symbolSize(64)
                 }
             }
@@ -440,19 +447,19 @@ struct TrendChart: View {
                 case .week:
                     AxisMarks(values: .stride(by: .day)) { _ in
                         AxisValueLabel(format: .dateTime.weekday(.abbreviated).locale(locale), centered: true, collisionResolution: .greedy)
-                            .font(.fb(.caption, bold: bold))
+                            .font(.fb(.caption))
                             .foregroundStyle(.textSecondary)
                     }
                 case .month:
                     AxisMarks(values: .stride(by: .day, count: 7)) { _ in
                         AxisValueLabel(format: .dateTime.day().month(.abbreviated).locale(locale), collisionResolution: .greedy)
-                            .font(.fb(.caption, bold: bold))
+                            .font(.fb(.caption))
                             .foregroundStyle(.textSecondary)
                     }
                 case .quarter:
                     AxisMarks(values: .stride(by: .month)) { _ in
                         AxisValueLabel(format: .dateTime.month(.abbreviated).locale(locale), collisionResolution: .greedy)
-                            .font(.fb(.caption, bold: bold))
+                            .font(.fb(.caption))
                             .foregroundStyle(.textSecondary)
                     }
                 }
@@ -462,11 +469,11 @@ struct TrendChart: View {
             if style == .full {
                 if let bandTicks {
                     AxisMarks(position: .trailing, values: bandTicks) { value in
-                        yMark(value, bold: bold, color: .hairlineStrong)
+                        yMark(value, color: .hairlineStrong)
                     }
                 } else {
                     AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { value in
-                        yMark(value, bold: bold, color: .hairline)
+                        yMark(value, color: .hairline)
                     }
                 }
             }
@@ -474,22 +481,20 @@ struct TrendChart: View {
         .chartXAxis(style == .full ? .visible : .hidden)
         .chartYAxis(style == .full ? .visible : .hidden)
         .chartPlotStyle { plot in
-            plot.overlay(alignment: .bottom) {
-                Rectangle().fill(.hairlineStrong).frame(height: FBStroke.hairline)
-            }
+            plot.overlay(alignment: .bottom) { baseline }
         }
         .frame(height: chartHeight)
         .accessibilityLabel(heading)
         .accessibilityChartDescriptor(self)
     }
 
-    @AxisMarkBuilder private func yMark(_ value: AxisValue, bold: Bool, color: Color) -> some AxisMark {
-        AxisGridLine(stroke: StrokeStyle(lineWidth: FBStroke.hairline))
+    @AxisMarkBuilder private func yMark(_ value: AxisValue, color: Color) -> some AxisMark {
+        AxisGridLine(stroke: StrokeStyle(lineWidth: FBStroke.hairline, dash: [2, 4]))
             .foregroundStyle(color)
         AxisValueLabel {
             if let number = value.as(Double.self) {
                 Text(axisNumber(number))
-                    .font(.fb(.caption, bold: bold))
+                    .font(.fb(.caption))
                     .foregroundStyle(.textSecondary)
             }
         }

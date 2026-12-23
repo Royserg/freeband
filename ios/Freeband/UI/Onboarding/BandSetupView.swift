@@ -27,6 +27,8 @@ struct BandSetupView: View {
                     options
                 }
             }
+            .textStyle(.body)
+            .foregroundStyle(.textPrimary)
             .id(selected?.id)
             .padding(FBSpace.gutter)
             .containerRelativeFrame(.horizontal, alignment: .leading)
@@ -37,6 +39,8 @@ struct BandSetupView: View {
                 camera = false
                 search(qr: payload)
             } cancel: { camera = false }
+            .presentationCornerRadius(0)
+            .presentationBackground(PixelColor.paper)
         }
         .sheet(isPresented: $folder) {
             VStack(spacing: 0) {
@@ -67,12 +71,12 @@ struct BandSetupView: View {
             Text("Scan the band’s QR code or find it nearby. Then choose first setup or switch from another device.")
                 .textStyle(.body).foregroundStyle(.textBody)
             Button { camera = true } label: {
-                Label("Scan band QR code", systemImage: "qrcode.viewfinder")
+                Label { Text("Scan band QR code") } icon: { PixelIcon(.scanQrCode) }
             }.buttonStyle(.fbPrimary)
             Button { search(qr: nil) } label: {
-                Label("Find with Bluetooth", systemImage: "antenna.radiowaves.left.and.right")
+                Label { Text("Find with Bluetooth") } icon: { PixelIcon(.radioTower) }
             }.buttonStyle(.fbSecondary(fullWidth: true))
-            Divider()
+            PixelDivider()
             SectionHeader(title: String(localized: "Already paired?"))
             Footnote(String(localized: "Use the same Xiaomi account and region as on your Mac. This only retrieves the existing key. It does not pair again."))
             Button("Use existing pairing") { recover() }.buttonStyle(.fbSecondary(fullWidth: true))
@@ -110,11 +114,11 @@ struct BandSetupView: View {
 
     private var nearby: some View {
         Group {
-            Button("Back") { discovery.stop(); searching = false; address = nil }.buttonStyle(.fbTertiary)
+            PixelArrowButton(direction: .back, label: String(localized: "Back")) { discovery.stop(); searching = false; address = nil }
             StepTitle(text: String(localized: "Nearby bands"))
             if let address {
                 Text("Scanned ID: \(String(address.suffix(4)))").privacySensitive()
-                Footnote(String(localized: "Select your band. If it hides its address, Freeband checks it during setup."))
+                Footnote(String(localized: "Select your band. If it hides its address, Monoband checks it during setup."))
             } else if unidentifiedQR {
                 Text("This QR code has no supported band address. Choose your band by Bluetooth instead.")
             }
@@ -131,8 +135,8 @@ struct BandSetupView: View {
                             if let signal = device.signal { Text(verbatim: "\(signal) dBm").textStyle(.caption) }
                         }
                         Spacer()
-                        Image(systemName: "chevron.right")
-                    }.padding().background(.surface, in: RoundedRectangle(cornerRadius: FBRadius.card))
+                        PixelIcon(.chevronRight)
+                    }.padding().pixelFrame(.card)
                 }.buttonStyle(.plain).privacySensitive()
             }
             Button("Search again") { discovery.start(address: address) }.buttonStyle(.fbSecondary(fullWidth: true))
@@ -140,7 +144,7 @@ struct BandSetupView: View {
     }
 
     @ViewBuilder private func actions(_ device: BandDiscovery.Device) -> some View {
-        Button("Back") { selected = nil; discovery.start(address: address) }.buttonStyle(.fbTertiary)
+        PixelArrowButton(direction: .back, label: String(localized: "Back")) { selected = nil; discovery.start(address: address) }
         StepTitle(text: device.name).privacySensitive()
         Button("Switch to this iPhone") {
             begin(.transfer(device.id, expectedAddress: address ?? device.address))
@@ -148,7 +152,7 @@ struct BandSetupView: View {
         Footnote(String(localized: "For Connect new phone on the band. This may replace the Mac pairing."))
         Button("Use existing pairing") { recover() }.buttonStyle(.fbSecondary(fullWidth: true))
         Footnote(String(localized: "Read the key without switching devices. This will not start pairing on the band."))
-        Divider()
+        PixelDivider()
         SectionHeader(title: String(localized: "New or reset band"))
         Button("Pair with Xiaomi") {
             begin(.pair(device.id, expectedAddress: address ?? device.address))

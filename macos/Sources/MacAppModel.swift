@@ -318,7 +318,7 @@ final class MacAppModel: ObservableObject {
             try MacCredentials.save(record, for: id)
             unsaved[id] = nil
         } catch {
-            note(id, "The key could not be saved in the Keychain: \(MacHistory.describe(error)) It is kept in memory until Freeband quits. Save it again before you quit.")
+            note(id, "The key could not be saved in the Keychain: \(MacHistory.describe(error)) It is kept in memory until Monoband quits. Save it again before you quit.")
         }
         refreshKeyState(id)
     }
@@ -407,7 +407,7 @@ final class MacAppModel: ObservableObject {
     /// A local pairing to the end, when the user asked for it. `code`: what the band shows, if it shows a code.
     func pair(_ id: UUID, code: String) {
         let identity = identity()
-        let config = MiBind.Config(userID: identity.user, appDeviceID: identity.appDevice, deviceName: "Freeband",
+        let config = MiBind.Config(userID: identity.user, appDeviceID: identity.appDevice, deviceName: "Monoband",
                                    dynamicCode: code.trimmingCharacters(in: .whitespacesAndNewlines))
         begin(.pair, on: id) { $0.pairMac(id, config: config) }
     }
@@ -442,7 +442,7 @@ final class MacAppModel: ObservableObject {
 
     func notify(_ id: UUID, title: String, body: String) {
         notificationID &+= 1
-        let command = MiAuth.notificationCommand(id: notificationID, appName: "Freeband", title: title, body: body)
+        let command = MiAuth.notificationCommand(id: notificationID, appName: "Monoband", title: title, body: body)
         session(.notify, on: id, purpose: .send([command]))
     }
 
@@ -741,7 +741,7 @@ final class MacAppModel: ObservableObject {
         let version = info?["CFBundleShortVersionString"] as? String ?? "?"
         let build = info?["CFBundleVersion"] as? String ?? "?"
         let system = ProcessInfo.processInfo.operatingSystemVersion
-        var lines = ["Freeband for Mac \(version) (\(build)), macOS \(system.majorVersion).\(system.minorVersion).\(system.patchVersion)"]
+        var lines = ["Monoband for Mac \(version) (\(build)), macOS \(system.majorVersion).\(system.minorVersion).\(system.patchVersion)"]
 
         if let link {
             lines.append("Bluetooth: \(Self.name(link.bluetooth))")
@@ -791,7 +791,7 @@ final class MacAppModel: ObservableObject {
         switch state {
         case .poweredOn: return "on"
         case .poweredOff: return "off"
-        case .unauthorized: return "not allowed for Freeband"
+        case .unauthorized: return "not allowed for Monoband"
         case .unsupported: return "not supported"
         case .resetting: return "resetting"
         default: return "starting"

@@ -60,7 +60,7 @@ private final class Fixture {
             body.bytes(3, proof)
             account.message(16, body)
         case 25:
-            precondition(input.message(29)?.blobs[1] == PBMessage(MiBind.resultCommand(encryptionKey: temporary, userID: "12345", deviceName: "Freeband"))?.message(3)?.message(29)?.blobs[1])
+            precondition(input.message(29)?.blobs[1] == PBMessage(MiBind.resultCommand(encryptionKey: temporary, userID: "12345", deviceName: "Monoband"))?.message(3)?.message(29)?.blobs[1])
             account.varint(3, scenario == .finalFailure ? 7 : 0)
         default: fatalError("unexpected command")
         }

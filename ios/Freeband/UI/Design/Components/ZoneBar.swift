@@ -21,9 +21,9 @@ struct HRZone: Identifiable, Hashable, Sendable {
     }
 }
 
-/// Time in heart-rate zones: an 8pt bar split by 2pt surface gaps, then a legend row per zone
-/// ("Zone 3 · 128–145 bpm · 24 min"). The low zones sit under 3:1 against the surface, so the
-/// gaps and the labelled legend carry them, never colour alone.
+/// Time in heart-rate zones: a 12pt bar split by 2pt surface gaps, then a legend row per zone
+/// ("Zone 3 · 128–145 bpm · 24 min"). Each zone has its own fill, denser as the zone rises, and
+/// the gaps, order and labelled legend carry it too.
 struct ZoneBar: View {
     let zones: [HRZone]
     var showsLegend = true
@@ -50,25 +50,35 @@ struct ZoneBar: View {
         }
     }
 
+    private static let barHeight: CGFloat = 12
+
+    private static func fill(_ zone: Int) -> PixelFill {
+        switch zone {
+        case ...1: PixelFill(color: .textPrimary, dither: .quarter)
+        case 2: PixelFill(color: .textPrimary, dither: .half)
+        case 3: PixelFill(color: .textSecondary)
+        case 4: PixelFill(color: .textPrimary, dither: .threeQuarter)
+        default: PixelFill(color: .textPrimary)
+        }
+    }
+
     private var bar: some View {
         Canvas { context, size in
-            let height = FBStroke.zoneBar
-            let y = (size.height - height) / 2
             let filled = zones.sorted { $0.index < $1.index }.filter { $0.minutes > 0 }
             guard total > 0, !filled.isEmpty else {
-                context.fill(Path(CGRect(x: 0, y: y, width: size.width, height: height)), with: .color(.hairline))
+                context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.hairline))
                 return
             }
             let gaps = FBStroke.gap * CGFloat(filled.count - 1)
             let usable = max(0, size.width - gaps)
             var x: CGFloat = 0
             for zone in filled {
-                let width = usable * CGFloat(zone.minutes / total)
-                context.fill(Path(CGRect(x: x, y: y, width: width, height: height)), with: .color(.zone(zone.index)))
+                let width = max(PixelMarks.snap(usable * CGFloat(zone.minutes / total)), PixelMarks.cell)
+                context.fill(CGRect(x: x, y: 0, width: width, height: size.height), with: Self.fill(zone.index))
                 x += width + FBStroke.gap
             }
         }
-        .frame(height: FBStroke.zoneBar)
+        .frame(height: Self.barHeight)
         .accessibilityHidden(true)
     }
 
@@ -77,9 +87,8 @@ struct ZoneBar: View {
         let stacked = dynamicTypeSize.isAccessibilitySize
         return VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: FBSpace.xs) {
-                Rectangle()
-                    .fill(Color.zone(zone.index))
-                    .frame(width: 8, height: 8)
+                PixelPatch(fill: Self.fill(zone.index))
+                    .frame(width: 12, height: 12)
                     .alignmentGuide(.firstTextBaseline) { d in d[.bottom] }
                 Text(String(localized: "Zone \(zone.index)", comment: "Heart-rate zone name"))
                     .textStyle(.body)
@@ -100,7 +109,7 @@ struct ZoneBar: View {
                 Text(zone.rangeText)
                     .textStyle(.subhead)
                     .foregroundStyle(.textSecondary)
-                    .padding(.leading, 8 + FBSpace.xs)
+                    .padding(.leading, 12 + FBSpace.xs)
             }
         }
         .padding(.vertical, 6)

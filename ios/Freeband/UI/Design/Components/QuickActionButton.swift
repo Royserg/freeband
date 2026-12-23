@@ -1,11 +1,10 @@
 import SwiftUI
 
-/// Tesla's quick-action circle: 56pt surface circle with a 22pt light SF Symbol, caption below
-/// (up to two lines) in a 76pt column. A toggle's on state inverts (primary ink fill, canvas
-/// icon); it is never blue. Busy shows a spinner in place of the icon.
+/// A square pixel tile with an icon, caption below (up to two lines) in a 76pt column. A
+/// toggle's on state inverts (ink fill, paper icon). Busy shows a spinner in place of the icon.
 struct QuickActionButton: View {
     let title: String
-    let systemImage: String
+    let icon: PixelSymbol
     /// nil for a plain action; true/false for a toggle such as Do Not Disturb.
     var isOn: Bool?
     var isBusy = false
@@ -13,9 +12,9 @@ struct QuickActionButton: View {
 
     var body: some View {
         Button(action: action) {
-            Text(title) // the style draws the circle; the label carries the caption
+            Text(title) // the style draws the tile; the label carries the caption
         }
-        .buttonStyle(QuickActionStyle(systemImage: systemImage, isOn: isOn ?? false, isBusy: isBusy))
+        .buttonStyle(QuickActionStyle(icon: icon, isOn: isOn ?? false, isBusy: isBusy))
         .accessibilityLabel(title)
         .accessibilityValue(accessibilityValue)
     }
@@ -28,41 +27,39 @@ struct QuickActionButton: View {
 }
 
 private struct QuickActionStyle: ButtonStyle {
-    let systemImage: String
+    let icon: PixelSymbol
     let isOn: Bool
     let isBusy: Bool
 
     func makeBody(configuration: Configuration) -> some View {
-        QuickActionBody(configuration: configuration, systemImage: systemImage, isOn: isOn, isBusy: isBusy)
+        QuickActionBody(configuration: configuration, icon: icon, isOn: isOn, isBusy: isBusy)
     }
 
     private struct QuickActionBody: View {
         let configuration: Configuration
-        let systemImage: String
+        let icon: PixelSymbol
         let isOn: Bool
         let isBusy: Bool
         @Environment(\.isEnabled) private var isEnabled
-        @ScaledMetric(relativeTo: .body) private var circle: CGFloat = FBSize.quickAction
+        @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+        @ScaledMetric(relativeTo: .body) private var tile: CGFloat = FBSize.quickAction
         @ScaledMetric(relativeTo: .body) private var column: CGFloat = FBSize.quickActionColumn
-        @ScaledMetric(relativeTo: .body) private var iconSize: CGFloat = FBSize.quickActionIcon
 
         var body: some View {
-            let circle = min(self.circle, 80)
+            let tile = min(self.tile, 80)
             let column = min(self.column, 150)
-            let iconSize = min(self.iconSize, 32)
+            let iconSize: CGFloat = dynamicTypeSize.isAccessibilitySize ? 32 : 24
             VStack(spacing: FBSpace.xs) {
                 ZStack {
-                    Circle().fill(fill)
                     if isBusy {
-                        ProgressView()
-                            .tint(isOn ? Color.canvas : Color.textPrimary)
+                        PixelSpinner(size: iconSize, color: iconColor)
                     } else {
-                        Image(systemName: systemImage)
-                            .font(.system(size: iconSize, weight: .light))
+                        PixelIcon(icon, size: iconSize)
                             .foregroundStyle(iconColor)
                     }
                 }
-                .frame(width: circle, height: circle)
+                .frame(width: tile, height: tile)
+                .pixelFrame(.card, fill: fill, line: isOn ? nil : (isEnabled ? Color.hairlineStrong : Color.hairline))
                 configuration.label
                     .textStyle(.caption)
                     .foregroundStyle(isEnabled ? Color.textPrimary : Color.textTertiary)
@@ -108,10 +105,10 @@ struct QuickActionRow<Content: View>: View {
 #Preview("QuickActionButton") {
     FBPreviewMatrix {
         QuickActionRow {
-            QuickActionButton(title: "Sync", systemImage: "arrow.triangle.2.circlepath", isBusy: true) {}
-            QuickActionButton(title: "Live HR", systemImage: "heart") {}
-            QuickActionButton(title: "Find", systemImage: "dot.radiowaves.left.and.right") {}
-            QuickActionButton(title: "Do Not Disturb", systemImage: "moon", isOn: true) {}
+            QuickActionButton(title: "Sync", icon: .refreshCw, isBusy: true) {}
+            QuickActionButton(title: "Live HR", icon: .heart) {}
+            QuickActionButton(title: "Find", icon: .vibrate) {}
+            QuickActionButton(title: "Do Not Disturb", icon: .moon, isOn: true) {}
         }
     }
 }

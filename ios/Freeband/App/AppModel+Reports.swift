@@ -56,7 +56,7 @@ extension AppModel {
     func exportCalibration() throws -> URL? {
         guard let calibration else { return nil }
         let stamp = Payload.iso.string(from: calibration.generatedAt).replacingOccurrences(of: ":", with: "")
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("freeband-calibration-\(stamp).json")
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("monoband-calibration-\(stamp).json")
         try calibration.json().write(to: url, options: .completeFileProtection)
         return url
     }
@@ -103,7 +103,7 @@ extension AppModel {
     func ping(_ hook: Webhook) async {
         guard let url = URL(string: hook.url) else { return }
         let bands = (try? context.fetch(FetchDescriptor<Band>())) ?? []
-        let device = bands.first.map { Payload.Device($0) } ?? Payload.Device(id: UUID(), name: "Freeband", model: "band10")
+        let device = bands.first.map { Payload.Device($0) } ?? Payload.Device(id: UUID(), name: "Monoband", model: "band10")
         let body = Payload.body(event: "ping", device: device, samples: [])
         hook.lastStatus = await WebhookSender.deliver(body, event: "ping", to: url, secret: hook.secret)
         hook.lastAt = Date()

@@ -5,10 +5,14 @@ struct MacRootView: View {
     @ObservedObject var model: MacAppModel
 
     var body: some View {
-        NavigationSplitView {
+        HStack(spacing: 0) {
             MacSidebar(model: model)
-                .navigationSplitViewColumnWidth(min: 230, ideal: 270, max: 340)
-        } detail: {
+                .frame(width: 270)
+            Rectangle()
+                .fill(PixelColor.faint)
+                .frame(width: 2)
+                .ignoresSafeArea()
+                .accessibilityHidden(true)
             Group {
                 if let band = model.selectedBand {
                     MacBandView(model: model, band: band)
@@ -17,8 +21,11 @@ struct MacRootView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(MacColor.canvas)
         }
+        .font(.pixel(MacType.body))
+        .foregroundStyle(PixelColor.ink)
+        .tint(PixelColor.ink)
+        .background(PixelColor.paper)
         .background(MacWindowGuard(closable: !model.hasUnsavedKeys))
     }
 }
@@ -34,58 +41,70 @@ private struct MacSidebar: View {
             list
             footer
         }
-        .confirmationDialog("Remove \(removing?.label ?? "this band") from this Mac?", isPresented: Binding(
-            get: { removing != nil }, set: { if !$0 { removing = nil } }), presenting: removing) { band in
-            Button("Remove Band and Its Key", role: .destructive) { model.removeBand(band.id) }
-            Button("Cancel", role: .cancel) {}
-        } message: { _ in
-            Text("The band leaves this list and its key is removed from this Mac's Keychain. Nothing is sent to the band: it is not unpaired or reset. The history already stored stays on this Mac.")
-        }
+        .pixelDialog("Remove \(removing?.label ?? "this band") from this Mac?",
+                     isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+                     message: MacRemoveBand.message,
+                     actions: [PixelDialogAction(MacRemoveBand.action, role: .destructive) { [removing] in
+                         if let removing { model.removeBand(removing.id) }
+                     }])
     }
 
     private var list: some View {
         let scanner = model.scanner
-        return List(selection: Binding(get: { model.selection }, set: { model.select($0) })) {
-            Section("On this Mac") {
+        return ScrollView {
+            LazyVStack(alignment: .leading, spacing: 4) {
+                heading("On this Mac")
                 if model.bands.isEmpty {
-                    Text("No band yet. Search, then pick yours.")
-                        .font(.fb(MacType.caption))
-                        .foregroundStyle(.secondary)
+                    hint("No band yet. Search, then pick yours.")
                 }
                 ForEach(model.bands) { band in
                     MacDeviceRow(name: band.label, detail: detail(of: band),
-                                 rssi: scanner.devices.first { $0.id == band.id }?.rssi, heard: heard(band.id))
-                        .tag(band.id)
+                                 rssi: scanner.devices.first { $0.id == band.id }?.rssi,
+                                 selected: model.selection == band.id) { model.select(band.id) }
                         .contextMenu {
                             Button("Remove from This Mac…", role: .destructive) { removing = band }
                                 .disabled(model.running?.band == band.id)
                         }
                 }
-            }
-            if scanner.scanning || !model.nearby.isEmpty {
-                Section("Found nearby") {
+                if scanner.scanning || !model.nearby.isEmpty {
+                    heading("Found nearby")
+                        .padding(.top, MacSpace.s)
                     if model.nearby.isEmpty {
-                        Text("Nothing new yet. Keep the band close and awake.")
-                            .font(.fb(MacType.caption))
-                            .foregroundStyle(.secondary)
+                        hint("Nothing new yet. Keep the band close and awake.")
                     }
                     ForEach(model.nearby) { device in
-                        MacDeviceRow(name: device.name, detail: "Select to add", rssi: device.rssi, heard: true)
-                            .tag(device.id)
+                        MacDeviceRow(name: device.name, detail: "Select to add", rssi: device.rssi,
+                                     selected: model.selection == device.id) { model.select(device.id) }
                     }
                 }
             }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
         }
-        .listStyle(.sidebar)
+        .macArrowSelection(model.bands.map(\.id) + model.nearby.map(\.id), selected: model.selection) { model.select($0) }
+    }
+
+    private func heading(_ title: String) -> some View {
+        Text(title)
+            .font(.pixel(MacType.caption))
+            .foregroundStyle(PixelColor.dim)
+            .padding(.horizontal, 10)
+            .padding(.bottom, 4)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private func hint(_ text: String) -> some View {
+        MacText(text, secondary: true)
+            .padding(.horizontal, 10)
     }
 
     private var footer: some View {
         let scanner = model.scanner
-        return VStack(alignment: .leading, spacing: 8) {
-            Divider()
+        return VStack(alignment: .leading, spacing: 12) {
+            PixelDivider()
             Text(scanner.status)
-                .font(.fb(MacType.caption))
-                .foregroundStyle(.secondary)
+                .font(.pixel(MacType.caption))
+                .foregroundStyle(PixelColor.dim)
                 .lineLimit(3, reservesSpace: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .help(scanner.status)
@@ -93,8 +112,12 @@ private struct MacSidebar: View {
             Button {
                 if scanner.scanning { model.stopSearch() } else { model.search() }
             } label: {
-                HStack(spacing: 6) {
-                    if scanner.scanning { ProgressView().controlSize(.small) }
+                HStack(spacing: 8) {
+                    if scanner.scanning {
+                        PixelSpinner(size: 12)
+                    } else {
+                        PixelIcon(.search)
+                    }
                     Text(scanner.scanning ? "Stop search" : "Search for bands")
                 }
                 .frame(maxWidth: .infinity)
@@ -105,18 +128,14 @@ private struct MacSidebar: View {
                 ? "Stop the band session or the sensor reading first"
                 : "Bluetooth starts only when you search or connect")
         }
-        .padding(.horizontal, 12)
-        .padding(.bottom, 12)
-    }
-
-    private func heard(_ id: UUID) -> Bool {
-        model.scanner.devices.contains { $0.id == id }
+        .padding(.horizontal, 14)
+        .padding(.bottom, 16)
     }
 
     private func detail(of band: MacAppModel.SavedBand) -> String {
         if model.running?.band == band.id { return "Session running" }
         if model.sensorsActive(band.id) { return "Standard sensors" }
-        if model.scanner.scanning { return heard(band.id) ? "In range" : "Not heard yet" }
+        if model.scanner.scanning { return model.scanner.devices.contains { $0.id == band.id } ? "In range" : "Not heard yet" }
         return band.model ?? "Saved"
     }
 }
@@ -125,37 +144,49 @@ private struct MacDeviceRow: View {
     let name: String
     let detail: String
     let rssi: Int?
-    let heard: Bool
+    let selected: Bool
+    let select: () -> Void
 
     var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "applewatch.side.right")
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(name)
-                    .font(.fb(MacType.subhead))
-                    .lineLimit(1)
-                Text(detail)
-                    .font(.fb(MacType.caption))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-            Spacer(minLength: 4)
-            if let rssi {
-                Image(systemName: "cellularbars", variableValue: Self.strength(rssi))
-                    .foregroundStyle(.secondary)
-                    .help("\(rssi) dBm")
-                    .accessibilityLabel("Signal \(rssi) dBm")
+        Button(action: select) {
+            HStack(spacing: 10) {
+                PixelIcon(.watch, size: 24)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(name)
+                        .font(.pixel(MacType.subhead))
+                        .lineLimit(1)
+                    Text(detail)
+                        .font(.pixel(MacType.caption))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 4)
+                if let rssi {
+                    MacSignal(rssi: rssi)
+                }
             }
         }
-        .padding(.vertical, 3)
-        .accessibilityElement(children: .combine)
+        .buttonStyle(MacRowStyle(selected: selected))
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
+}
 
-    /// -90 dBm and weaker is nothing, -50 dBm and stronger is full.
-    private static func strength(_ rssi: Int) -> Double {
-        min(1, max(0, Double(rssi + 90) / 40))
+/// Four square bars: -90 dBm and weaker lights none, -50 dBm and stronger all of them.
+private struct MacSignal: View {
+    let rssi: Int
+
+    var body: some View {
+        let lit = Int((min(1, max(0, Double(rssi + 90) / 40)) * 4).rounded())
+        HStack(alignment: .bottom, spacing: 2) {
+            ForEach(0..<4, id: \.self) { bar in
+                Rectangle()
+                    .frame(width: 3, height: CGFloat(4 + bar * 3))
+                    .opacity(bar < lit ? 1 : 0.25)
+            }
+        }
+        .help("\(rssi) dBm")
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Signal \(rssi) dBm")
     }
 }
 
@@ -165,22 +196,11 @@ private struct MacWelcome: View {
     @ObservedObject var model: MacAppModel
 
     var body: some View {
-        VStack(spacing: MacSpace.s) {
-            Image(systemName: "dot.radiowaves.left.and.right")
-                .font(.system(size: 40, weight: .light))
-                .foregroundStyle(MacColor.textSecondary)
-                .accessibilityHidden(true)
-            Text(model.bands.isEmpty ? "Find your band" : "Choose a band")
-                .font(.fb(MacType.title))
-                .foregroundStyle(MacColor.textPrimary)
-            Text(model.bands.isEmpty
-                ? "Search lists nearby Xiaomi bands and heart rate sensors. Pick yours to save it here. Only the optional Pair with Xiaomi setup uses the Internet."
-                : "Pick a band on the left. Nothing connects until you ask.")
-                .font(.fb(MacType.body))
-                .foregroundStyle(MacColor.textSecondary)
-                .multilineTextAlignment(.center)
-                .lineSpacing(4)
-                .frame(maxWidth: 460)
+        MacEmpty(icon: .radioTower,
+                 title: model.bands.isEmpty ? "Find your band" : "Choose a band",
+                 text: model.bands.isEmpty
+                     ? "Search lists nearby Xiaomi bands and heart rate sensors. Pick yours to save it here. Only the optional Pair with Xiaomi setup uses the Internet."
+                     : "Pick a band on the left. Nothing connects until you ask.") {
             if model.bands.isEmpty, !model.scanner.scanning {
                 Button("Search for bands") { model.search() }
                     .buttonStyle(.macPrimary)
@@ -190,92 +210,78 @@ private struct MacWelcome: View {
                 MacChip(text: "Searching…", busy: true)
             }
         }
-        .padding(MacSpace.xl)
     }
 }
 
 // MARK: - A band
 
+private enum MacRemoveBand {
+    static let action = "Remove Band and Its Key"
+    static let message = "The band leaves this list and its key is removed from this Mac's Keychain. Nothing is sent to the band: it is not unpaired or reset. The history already stored stays on this Mac."
+}
+
 private struct MacBandView: View {
     @ObservedObject var model: MacAppModel
     let band: MacAppModel.SavedBand
     @State private var renaming = false
-    @State private var newLabel = ""
     @State private var removing = false
 
     var body: some View {
         VStack(spacing: 0) {
             header
-            Picker("View", selection: $model.pane) {
-                ForEach(MacAppModel.Pane.allCases) { Text($0.title).tag($0) }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .accessibilityLabel("View")
-            .fixedSize()
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, MacSpace.m)
-            .padding(.bottom, MacSpace.s)
+            PixelSegmented(title: "View", selection: $model.pane, options: MacAppModel.Pane.allCases,
+                           fillsWidth: false) { $0.title }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, MacSpace.m)
+                .padding(.bottom, MacSpace.s)
             notices
             pane
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                if model.sessionBusy {
-                    Button("Stop", systemImage: "stop.fill") { model.stop() }
-                        .help("Stop the running band session")
-                }
-            }
-        }
-        .alert("Rename the band", isPresented: $renaming) {
-            TextField("Name", text: $newLabel)
-            Button("Rename") { model.rename(band.id, to: newLabel) }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("The name is kept on this Mac only.")
-        }
-        .confirmationDialog("Remove \(band.label) from this Mac?", isPresented: $removing) {
-            Button("Remove Band and Its Key", role: .destructive) { model.removeBand(band.id) }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("The band leaves this list and its key is removed from this Mac's Keychain. Nothing is sent to the band: it is not unpaired or reset. The history already stored stays on this Mac.")
-        }
     }
 
     private var header: some View {
-        HStack(alignment: .center, spacing: MacSpace.s) {
-            VStack(alignment: .leading, spacing: 2) {
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(band.label)
-                    .font(.fb(MacType.figureM))
-                    .foregroundStyle(MacColor.textPrimary)
+                    .font(.pixel(MacType.figureM))
                     .lineLimit(1)
                     .accessibilityAddTraits(.isHeader)
                 Text(subtitle)
-                    .font(.fb(MacType.subhead))
-                    .foregroundStyle(MacColor.textSecondary)
+                    .font(.pixel(MacType.subhead))
+                    .foregroundStyle(PixelColor.dim)
                     .lineLimit(1)
             }
             Spacer(minLength: MacSpace.s)
             state
-            Menu {
-                Button("Rename…") {
-                    newLabel = band.label
-                    renaming = true
+            if model.sessionBusy {
+                Button { model.stop() } label: {
+                    HStack(spacing: 8) {
+                        PixelIcon(.square, size: 12)
+                        Text("Stop")
+                    }
                 }
-                Button("Remove from This Mac…", role: .destructive) { removing = true }
-                    .disabled(model.running?.band == band.id)
-            } label: {
-                Image(systemName: "ellipsis.circle")
+                .buttonStyle(.macSecondary)
+                .help("Stop the running band session")
             }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .accessibilityLabel("Band options")
+            Button { renaming = true } label: { PixelIcon(.pencil) }
+                .buttonStyle(.macSecondary)
+                .help("Rename…")
+                .accessibilityLabel("Rename…")
+                .sheet(isPresented: $renaming) {
+                    MacRenameSheet(label: band.label) { model.rename(band.id, to: $0) }
+                }
+            Button { removing = true } label: { PixelIcon(.trash2) }
+                .buttonStyle(.macDestructive)
+                .disabled(model.running?.band == band.id)
+                .help("Remove from This Mac…")
+                .accessibilityLabel("Remove from This Mac…")
+                .pixelDialog("Remove \(band.label) from this Mac?", isPresented: $removing, message: MacRemoveBand.message,
+                             actions: [PixelDialogAction(MacRemoveBand.action, role: .destructive) { model.removeBand(band.id) }])
         }
         .padding(.horizontal, MacSpace.m)
         .padding(.top, MacSpace.s)
-        .padding(.bottom, 12)
+        .padding(.bottom, MacSpace.s)
     }
 
     private var subtitle: String {
@@ -331,13 +337,38 @@ private struct MacBandView: View {
         case .history:
             if let history = model.history {
                 MacHistoryView(history: history, bandID: band.id)
-                    .background(MacColor.surface)
             } else {
-                ContentUnavailableView {
-                    Label("The history store did not open", systemImage: "externaldrive.badge.exclamationmark")
-                } description: {
-                    Text(model.historyFailure ?? "")
+                MacEmpty(icon: .hardDrive, title: "The history store did not open", text: model.historyFailure ?? "")
+            }
+        }
+    }
+}
+
+private struct MacRenameSheet: View {
+    let rename: (String) -> Void
+    @State private var label: String
+    @Environment(\.dismiss) private var dismiss
+
+    init(label: String, rename: @escaping (String) -> Void) {
+        self.rename = rename
+        _label = State(initialValue: label)
+    }
+
+    var body: some View {
+        MacDialog(title: "Rename the band", message: "The name is kept on this Mac only.") {
+            TextField("Name", text: $label)
+                .pixelField()
+            HStack(spacing: 12) {
+                Spacer()
+                Button("Cancel") { dismiss() }
+                    .buttonStyle(.macSecondary)
+                    .keyboardShortcut(.cancelAction)
+                Button("Rename") {
+                    rename(label)
+                    dismiss()
                 }
+                .buttonStyle(.macPrimary)
+                .keyboardShortcut(.defaultAction)
             }
         }
     }

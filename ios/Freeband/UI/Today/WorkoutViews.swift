@@ -25,17 +25,17 @@ extension Workout {
         }
     }
 
-    var symbol: String {
+    var symbol: PixelSymbol {
         switch sport {
-        case "outdoor_running", "trail_running", "treadmill": "figure.run"
-        case "walking", "outdoor_walking", "indoor_walking": "figure.walk"
-        case "hiking", "trekking": "figure.hiking"
-        case "outdoor_cycling": "figure.outdoor.cycle"
-        case "indoor_cycling": "figure.indoor.cycle"
-        case "rowing": "figure.rower"
-        case "elliptical": "figure.elliptical"
-        case "hiit": "figure.highintensity.intervaltraining"
-        default: "figure.mixed.cardio"
+        case "outdoor_running", "trail_running", "treadmill": .footprints
+        case "walking", "outdoor_walking", "indoor_walking": .personStanding
+        case "hiking", "trekking": .mountain
+        case "outdoor_cycling": .bike
+        case "indoor_cycling": .bike
+        case "rowing": .waves
+        case "elliptical": .activity
+        case "hiit": .flame
+        default: .dumbbell
         }
     }
 
@@ -96,7 +96,7 @@ struct WorkoutsSection: View {
                             ListRow(title: workout.sportName,
                                     subtitle: [FBFormat.time(workout.start), workout.durationText].joined(separator: " · "),
                                     value: workout.distanceText ?? Workout.kcal(workout.calories ?? workout.totalCalories),
-                                    systemImage: workout.symbol,
+                                    icon: workout.symbol,
                                     showsDivider: workout.persistentModelID != workouts.last?.persistentModelID)
                         }
                         .buttonStyle(.fbRow)
@@ -119,9 +119,15 @@ struct WorkoutDetailView: View {
         ScrollView {
             if let w = workouts.first {
                 VStack(alignment: .leading, spacing: FBSpace.l) {
-                    Text([FBFormat.dayTitle(w.start), FBFormat.span(w.start, w.end)].joined(separator: " · "))
-                        .textStyle(.subhead)
-                        .foregroundStyle(.textSecondary)
+                    HStack(spacing: FBSpace.s) {
+                        PixelIcon(w.symbol, size: 32)
+                            .foregroundStyle(.textPrimary)
+                            .frame(width: 56, height: 56)
+                            .pixelFrame(.control)
+                        Text([FBFormat.dayTitle(w.start), FBFormat.span(w.start, w.end)].joined(separator: " · "))
+                            .textStyle(.subhead)
+                            .foregroundStyle(.textSecondary)
+                    }
                     group(nil, [
                         (String(localized: "Duration"), w.durationText),
                         (String(localized: "Distance"), w.distanceText),
@@ -151,12 +157,12 @@ struct WorkoutDetailView: View {
                     ])
                 }
                 .padding(.horizontal, FBSpace.gutter)
+                .padding(.top, FBSpace.xs)
                 .padding(.bottom, FBSpace.xl)
             }
         }
         .fbScreen()
-        .navigationTitle(workouts.first?.sportName ?? String(localized: "Workout", comment: "Activity file kind"))
-        .navigationBarTitleDisplayMode(.inline)
+        .pixelNavigationBar(workouts.first?.sportName ?? String(localized: "Workout", comment: "Activity file kind"))
     }
 
     @ViewBuilder private func group(_ title: String?, _ facts: [(label: String, value: String?)]) -> some View {

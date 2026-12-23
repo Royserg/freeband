@@ -9,6 +9,7 @@ struct BandCatalogView: View {
     let catalog: BandCatalog
     @State private var photos = false
     @State private var confirmingSetup = false
+    @State private var diagnostics = false
     @State private var confirmingRestore = false
     private static let setup: WatchFaceInstall? = {
         guard let url = Bundle.main.url(forResource: "MinutapeSetup", withExtension: "face"),
@@ -57,14 +58,14 @@ struct BandCatalogView: View {
                     if catalog == .nativeApps {
                         if let package = Self.setup, let timer = package.setup {
                             let inventory = model.inventories[bandID]
-                            Text("Minutape · \(TimerSetup.minutapeVersion)").font(.headline)
+                            Text("Minutape · \(TimerSetup.minutapeVersion)").textStyle(.headline)
                             Footnote(String(localized: "Global 3.201.026 only. Open the 25 icon from Apps. The finish alert can vibrate in Quiet, Sleep or Mute mode."))
                             if inventory == nil && model.pendingSetup[bandID] == nil && !managing && applying == nil {
                                 Footnote(String(localized: "After a reboot, refresh the list to restore Minutape from the saved installer."))
                             }
                             if applying != nil {
                                 if let percent = link.faceProgress?.percent, percent > 0 {
-                                    ProgressView(value: Double(percent), total: 100)
+                                    PixelProgressBar(value: Double(percent) / 100)
                                 }
                             } else if !managing, let receipt = model.pendingSetup[bandID] {
                                 Footnote(String(localized: "Once the app opens, return to \(receipt.clock.name). Keep the installer in one clock slot for the next reboot."))
@@ -78,28 +79,22 @@ struct BandCatalogView: View {
                                 Button("Restore Minutape") { confirmingRestore = true }
                                     .buttonStyle(.fbPrimary)
                                     .disabled(!canApply)
-                                    .alert("Restore Minutape?", isPresented: $confirmingRestore) {
-                                        Button("I rebooted the band · Continue") {
-                                            if canApply { model.start(band, .inventory(.reopenSetup(pair))) }
-                                        }
-                                        Button("Cancel", role: .cancel) {}
-                                    } message: {
-                                        Text("Only after a reboot. This opens the saved installer without an upload. Tap Install once on the band. Loading twice can crash it.")
-                                    }
+                                    .pixelDialog(String(localized: "Restore Minutape?"), isPresented: $confirmingRestore,
+                                                 message: String(localized: "Only after a reboot. This opens the saved installer without an upload. Tap Install once on the band. Loading twice can crash it."),
+                                                 actions: [PixelDialogAction(String(localized: "I rebooted the band · Continue")) {
+                                                     if canApply { model.start(band, .inventory(.reopenSetup(pair))) }
+                                                 }])
                             } else if !managing, inventory?.installerActive == true {
                                 Footnote(String(localized: "An installer is open. Check Apps on the band before returning to your clock. Do not load twice."))
                             } else if !managing {
                                 Button("Set up \(timer.appName)") { confirmingSetup = true }
                                     .buttonStyle(.fbPrimary)
                                     .disabled(!canApply)
-                                    .alert("Set up \(timer.appName)?", isPresented: $confirmingSetup) {
-                                        Button("I rebooted the band · Continue") {
-                                            if canApply { model.start(band, .watchFace(package)) }
-                                        }
-                                        Button("Cancel", role: .cancel) {}
-                                    } message: {
-                                        Text("Switch to a regular clock and reboot the band first. Loading twice can crash it. Tap Install on the band only once. After a reboot you may need to load the app again.")
-                                    }
+                                    .pixelDialog(String(localized: "Set up \(timer.appName)?"), isPresented: $confirmingSetup,
+                                                 message: String(localized: "Switch to a regular clock and reboot the band first. Loading twice can crash it. Tap Install on the band only once. After a reboot you may need to load the app again."),
+                                                 actions: [PixelDialogAction(String(localized: "I rebooted the band · Continue")) {
+                                                     if canApply { model.start(band, .watchFace(package)) }
+                                                 }])
                             }
                         } else {
                             Footnote(String(localized: "App setup is unavailable in this build."))
@@ -109,11 +104,7 @@ struct BandCatalogView: View {
                             status: status, request: { model.start(band, .inventory($0)) }, stop: model.stop
                         )
                         if !managing && applying == nil {
-                            DisclosureGroup("Quick App diagnostics") {
-                                Button("Check Quick Apps") { model.start(band, .inventory(.checkQuickApps)) }
-                                    .buttonStyle(.fbSecondary(fullWidth: true))
-                                    .disabled(!canApply)
-                            }
+                            diagnosticsSection(band, canApply: canApply)
                         }
                     } else if photos {
                         PhotoFacesView(canApply: canApply, applying: applying, status: status,
@@ -137,7 +128,30 @@ struct BandCatalogView: View {
                 photos = applying.builtIn == nil
             }
         }
-        .navigationTitle(catalog == .nativeApps ? String(localized: "Native apps") : String(localized: "Watch faces"))
-        .navigationBarTitleDisplayMode(.inline)
+        .pixelNavigationBar(catalog == .nativeApps ? String(localized: "Native apps") : String(localized: "Watch faces"))
+    }
+
+    private func diagnosticsSection(_ band: Band, canApply: Bool) -> some View {
+        VStack(alignment: .leading, spacing: FBSpace.xs) {
+            Button { diagnostics.toggle() } label: {
+                HStack(spacing: FBSpace.s) {
+                    Text("Quick App diagnostics")
+                        .textStyle(.body)
+                        .foregroundStyle(.textPrimary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    PixelIcon(diagnostics ? .chevronUp : .chevronDown)
+                        .foregroundStyle(.textSecondary)
+                }
+                .frame(minHeight: FBSize.minTarget)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityValue(diagnostics ? String(localized: "Shown") : String(localized: "Hidden"))
+            if diagnostics {
+                Button("Check Quick Apps") { model.start(band, .inventory(.checkQuickApps)) }
+                    .buttonStyle(.fbSecondary(fullWidth: true))
+                    .disabled(!canApply)
+            }
+        }
     }
 }

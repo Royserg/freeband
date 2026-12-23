@@ -1,9 +1,9 @@
 import SwiftUI
 import UIKit
 
-/// The v3 type scale: Open Sauce Sans in two weights (400, 500), sentence case, tracking 0.
+/// The type scale: GeistPixel Square, Grid for the largest figures.
 /// Sizes scale with Dynamic Type relative to a system text style; line height comes from
-/// `.lineSpacing`; figures use tabular digits. Bold Text maps 400 → 500 and 500 → 600.
+/// `.lineSpacing`; figures use tabular digits.
 enum FBTextStyle: String, CaseIterable, Identifiable, Sendable {
     /// 56/56 · 500 · detail arc, live HR
     case figureXL
@@ -50,27 +50,14 @@ enum FBTextStyle: String, CaseIterable, Identifiable, Sendable {
     var isFigure: Bool { token.isFigure }
     var relativeTo: Font.TextStyle { token.relativeTo }
 
-    /// PostScript name for this style's weight; `bold` is the Bold Text accessibility setting.
-    func fontName(bold: Bool = false) -> String {
-        // 600 (figures and titles since v4) is already the heaviest cut bundled.
-        if weight >= 600 { return FBTokenTable.FontName.semibold }
-        switch (weight >= 500, bold) {
-        case (false, false): return FBTokenTable.FontName.regular
-        case (false, true): return FBTokenTable.FontName.medium
-        case (true, false): return FBTokenTable.FontName.medium
-        case (true, true): return FBTokenTable.FontName.semibold
-        }
-    }
+    var fontName: String { PixelFont.name(size: size) }
 
-    /// The SwiftUI font. Prefer `.textStyle(_:)`, which also sets line height and reads Bold Text.
-    func font(bold: Bool = false) -> Font {
-        let font = Font.custom(fontName(bold: bold), size: size, relativeTo: relativeTo)
-        return isFigure ? font.monospacedDigit() : font
-    }
+    /// The SwiftUI font. Prefer `.textStyle(_:)`, which also sets line height.
+    var font: Font { .pixel(token) }
 
     /// A font that ignores Dynamic Type, for illustrations drawn to scale (BandRender's screen).
-    func fixedFont(size: CGFloat, bold: Bool = false) -> Font {
-        let font = Font.custom(fontName(bold: bold), fixedSize: size)
+    func fixedFont(size: CGFloat) -> Font {
+        let font = Font.custom(PixelFont.name(size: size), fixedSize: size)
         return isFigure ? font.monospacedDigit() : font
     }
 
@@ -91,55 +78,42 @@ enum FBTextStyle: String, CaseIterable, Identifiable, Sendable {
     }
 
     /// A UIKit font scaled for the given traits (navigation bars, attributed strings).
-    func uiFont(bold: Bool = false, compatibleWith traits: UITraitCollection? = nil) -> UIFont {
-        let base = UIFont(name: fontName(bold: bold), size: size) ?? .systemFont(ofSize: size, weight: weight >= 500 ? .medium : .regular)
+    func uiFont(compatibleWith traits: UITraitCollection? = nil) -> UIFont {
+        let base = UIFont(name: fontName, size: size) ?? .monospacedSystemFont(ofSize: size, weight: .regular)
         return UIFontMetrics(forTextStyle: uiTextStyle).scaledFont(for: base, compatibleWith: traits)
     }
 
     /// Extra space between lines so wrapped text sits on the token's line height.
-    func lineSpacing(for dynamicTypeSize: DynamicTypeSize, bold: Bool) -> CGFloat {
+    func lineSpacing(for dynamicTypeSize: DynamicTypeSize) -> CGFloat {
         let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(dynamicTypeSize))
         let metrics = UIFontMetrics(forTextStyle: uiTextStyle)
         let scaledLine = metrics.scaledValue(for: lineHeight, compatibleWith: traits)
-        let font = uiFont(bold: bold, compatibleWith: traits)
+        let font = uiFont(compatibleWith: traits)
         return max(0, scaledLine - font.lineHeight)
     }
 }
 
 private struct FBTextStyleModifier: ViewModifier {
     let style: FBTextStyle
-    @Environment(\.legibilityWeight) private var legibilityWeight
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     func body(content: Content) -> some View {
-        let bold = legibilityWeight == .bold
         content
-            .font(style.font(bold: bold))
-            .lineSpacing(style.lineSpacing(for: dynamicTypeSize, bold: bold))
+            .font(style.font)
+            .lineSpacing(style.lineSpacing(for: dynamicTypeSize))
     }
 }
 
 extension View {
-    /// Applies a v3 text style: font, Dynamic Type, line height, tabular figures and Bold Text.
+    /// Applies a text style: font, Dynamic Type, line height and tabular figures.
     func textStyle(_ style: FBTextStyle) -> some View {
         modifier(FBTextStyleModifier(style: style))
     }
 }
 
 extension Font {
-    /// The v3 font for a style, for places that only take a `Font` (chart axes, `Text` concatenation).
-    static func fb(_ style: FBTextStyle, bold: Bool = false) -> Font { style.font(bold: bold) }
-}
-
-enum FBAppearance {
-    /// Navigation bar titles in Open Sauce 500 (headline and title tokens), scaled with
-    /// `UIFontMetrics`. Leaves bar backgrounds to the system (Liquid Glass on iOS 26).
-    /// Call once at launch when the v3 screens land.
-    @MainActor static func configureNavigationBars() {
-        let bar = UINavigationBar.appearance()
-        bar.titleTextAttributes = [.font: FBTextStyle.headline.uiFont(), .foregroundColor: FBUIColor.textPrimary]
-        bar.largeTitleTextAttributes = [.font: FBTextStyle.title.uiFont(), .foregroundColor: FBUIColor.textPrimary]
-    }
+    /// The font for a style, for places that only take a `Font` (chart axes, `Text` concatenation).
+    static func fb(_ style: FBTextStyle) -> Font { style.font }
 }
 
 extension Int {

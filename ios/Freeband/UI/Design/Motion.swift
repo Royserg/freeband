@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// v3 motion: every state change is a colour change on one curve; no scale, springs or pulsing.
+/// Motion: every state change is a colour change on one curve; no scale, springs or pulsing.
 /// Two exceptions: score arcs trim to their value on first appearance, and numbers roll with
 /// `.numericText()`. Under Reduce Motion arcs are drawn at once and numbers swap in place.
 enum FBMotion {

@@ -1,4 +1,3 @@
-import Charts
 import SwiftUI
 
 /// Sleep stages as drawn: top to bottom Awake, REM, Light, Deep. Raw values match the band
@@ -19,12 +18,22 @@ enum HypnogramStage: String, CaseIterable, Identifiable, Sendable {
 
     var color: Color {
         switch self {
-        case .awake: .stageAwake
-        case .rem: .stageRem
+        case .awake, .rem: .textPrimary
         case .light: .stageLight
         case .deep: .stageDeep
         }
     }
+
+    /// Deep and Light are solid; REM and Awake are checkered.
+    var dither: PixelDither? {
+        switch self {
+        case .awake: .quarter
+        case .rem: .half
+        case .light, .deep: nil
+        }
+    }
+
+    var fill: PixelFill { PixelFill(color: color, dither: dither) }
 
     /// Height for Audio Graphs: awake highest, deep lowest.
     var level: Double {
@@ -46,21 +55,19 @@ struct HypnogramSegment: Identifiable, Hashable, Sendable {
     var duration: TimeInterval { max(0, end.timeIntervalSince(start)) }
 }
 
-/// One night: four 12pt rows without rounding, an x axis with only bed and wake times, and a
-/// stage table below that is both the legend and the data table. VoiceOver gets the chart as
-/// an Audio Graph.
+/// One night: four rows of 12pt blocks, an x axis with only bed and wake times, and a stage
+/// table below that is both the legend and the data table. VoiceOver gets the chart as an
+/// Audio Graph.
 struct Hypnogram: View {
     let segments: [HypnogramSegment]
     var showsTable = true
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.legibilityWeight) private var legibilityWeight
     @ScaledMetric(relativeTo: .caption) private var rowPitch: CGFloat = 22
 
     private var sorted: [HypnogramSegment] { segments.sorted { $0.start < $1.start } }
     private var bed: Date? { sorted.first?.start }
     private var wake: Date? { sorted.map(\.end).max() }
-    private var stageNames: [String] { HypnogramStage.allCases.map(\.name) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: FBSpace.s) {
@@ -76,15 +83,14 @@ struct Hypnogram: View {
         }
     }
 
-    /// Stage names sit in their own column, one per 12pt row, so they never collide with the
-    /// marks; the plot has a fixed height so the rows line up with the names.
+    /// Stage names sit in their own column, one per row, so they never collide with the marks;
+    /// the plot has a fixed height so the rows line up with the names.
     private func chart(bed: Date, wake: Date) -> some View {
-        let bold = legibilityWeight == .bold
-        return HStack(alignment: .top, spacing: FBSpace.xs) {
+        HStack(alignment: .top, spacing: FBSpace.xs) {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(HypnogramStage.allCases) { stage in
                     Text(stage.name)
-                        .font(.fb(.caption, bold: bold))
+                        .font(.fb(.caption))
                         .foregroundStyle(.textSecondary)
                         .lineLimit(1)
                         .fixedSize()
@@ -92,40 +98,38 @@ struct Hypnogram: View {
                 }
             }
             .accessibilityHidden(true)
-            Chart(sorted) { segment in
-                RectangleMark(
-                    xStart: .value("Start", segment.start),
-                    xEnd: .value("End", segment.end),
-                    y: .value("Stage", segment.stage.name),
-                    height: .fixed(FBSize.hypnogramRow)
-                )
-                .foregroundStyle(by: .value("Stage", segment.stage.name))
-            }
-            .chartForegroundStyleScale(domain: stageNames, range: HypnogramStage.allCases.map(\.color))
-            .chartLegend(.hidden)
-            .chartYScale(domain: stageNames)
-            .chartYAxis(.hidden)
-            .chartXScale(domain: bed...wake)
-            .chartXAxis {
-                AxisMarks(values: [bed, wake]) { value in
-                    AxisValueLabel(anchor: value.index == 0 ? .topLeading : .topTrailing) {
-                        if let date = value.as(Date.self) {
-                            Text(date, format: .dateTime.hour().minute())
-                                .font(.fb(.caption, bold: bold))
-                                .foregroundStyle(.textSecondary)
-                        }
-                    }
+            VStack(spacing: FBSpace.xxs) {
+                Canvas { context, size in
+                    draw(&context, size, bed: bed, wake: wake)
                 }
+                .frame(height: rowPitch * 4)
+                .accessibilityElement()
+                .accessibilityLabel(String(localized: "Hypnogram"))
+                .accessibilityChartDescriptor(self)
+                HStack {
+                    Text(bed, format: .dateTime.hour().minute())
+                    Spacer(minLength: FBSpace.xs)
+                    Text(wake, format: .dateTime.hour().minute())
+                }
+                .font(.fb(.caption))
+                .foregroundStyle(.textSecondary)
             }
-            .chartPlotStyle { plot in
-                plot.frame(height: rowPitch * 4)
-                    .overlay(alignment: .bottom) {
-                        Rectangle().fill(.hairline).frame(height: FBStroke.hairline)
-                    }
-            }
-            .accessibilityLabel(String(localized: "Hypnogram"))
-            .accessibilityChartDescriptor(self)
         }
+    }
+
+    private func draw(_ context: inout GraphicsContext, _ size: CGSize, bed: Date, wake: Date) {
+        let span = wake.timeIntervalSince(bed)
+        func x(_ date: Date) -> CGFloat { PixelMarks.snap(CGFloat(date.timeIntervalSince(bed) / span) * size.width) }
+        for segment in sorted {
+            guard let row = HypnogramStage.allCases.firstIndex(of: segment.stage) else { continue }
+            let from = x(segment.start)
+            let y = PixelMarks.snap(CGFloat(row) * rowPitch + (rowPitch - FBSize.hypnogramRow) / 2)
+            context.fill(CGRect(x: from, y: y, width: max(x(segment.end) - from, PixelMarks.cell),
+                                height: FBSize.hypnogramRow),
+                         with: segment.stage.fill)
+        }
+        context.fill(Path(CGRect(x: 0, y: size.height - FBStroke.hairline, width: size.width, height: FBStroke.hairline)),
+                     with: .color(.hairline))
     }
 }
 
@@ -206,9 +210,9 @@ struct StageTable: View {
                         .foregroundStyle(.textPrimary)
                         .frame(minWidth: timeWidth, alignment: .leading)
                     GeometryReader { proxy in
-                        Rectangle()
-                            .fill(stage.color)
-                            .frame(width: max(share > 0 ? 2 : 0, proxy.size.width * share), height: 4)
+                        PixelPatch(fill: stage.fill)
+                            .frame(width: max(share > 0 ? PixelMarks.cell : 0, PixelMarks.snap(proxy.size.width * share)),
+                                   height: 8)
                             .frame(maxHeight: .infinity, alignment: .center)
                     }
                     .frame(height: 12)
@@ -228,9 +232,8 @@ struct StageTable: View {
     }
 
     private func swatch(_ stage: HypnogramStage) -> some View {
-        Rectangle()
-            .fill(stage.color)
-            .frame(width: 8, height: 8)
+        PixelPatch(fill: stage.fill)
+            .frame(width: 12, height: 12)
             .alignmentGuide(.firstTextBaseline) { d in d[.bottom] }
     }
 

@@ -53,16 +53,16 @@ struct MacControlsPane: View {
         let result = model.sessions[band.id]
         let previous = result?.action.catalog == catalog ? result?.verdict.detail : nil
         return MacCard(title: apps ? "Native apps" : "Watch faces",
-                       systemImage: apps ? "square.grid.2x2" : "applewatch.watchface",
+                       icon: apps ? .layoutGrid : .watch,
                        note: "Band 10 Pro · 336 × 480") {
             if apps {
-                Text("Use Freeband on iPhone for experimental Minutape setup. This check only reads the separate Xiaomi Quick App list.")
-                    .foregroundStyle(.secondary)
+                MacText("Use Monoband on iPhone for experimental Minutape setup. This check only reads the separate Xiaomi Quick App list.",
+                        secondary: true)
                 if action == .checkQuickApps {
                     if let progress = model.progress(for: band.id) { MacProgressLine(text: progress) }
                     Button("Stop", action: model.stop).buttonStyle(.macDestructive)
                 } else {
-                    if let previous { Text(previous) }
+                    if let previous { MacText(previous) }
                     Button("Check Quick Apps") { model.checkQuickApps(band.id) }
                         .buttonStyle(.macPrimary)
                         .disabled(!ready)
@@ -78,7 +78,7 @@ struct MacControlsPane: View {
     }
 
     private var clock: some View {
-        MacCard(title: "Clock", systemImage: "clock",
+        MacCard(title: "Clock", icon: .clock,
                 note: "Sets the band’s date, time and time zone to this Mac’s.") {
             Button("Set the clock now") { model.setClock(band.id) }
                 .buttonStyle(.macSecondary)
@@ -87,7 +87,7 @@ struct MacControlsPane: View {
     }
 
     private var find: some View {
-        MacCard(title: "Find the band", systemImage: "wave.3.right",
+        MacCard(title: "Find the band", icon: .vibrate,
                 note: "Makes the band vibrate so you can find it. Some watches accept the command and do nothing.") {
             HStack(spacing: 8) {
                 Button("Vibrate") { model.findBand(band.id, start: true) }
@@ -100,12 +100,12 @@ struct MacControlsPane: View {
     }
 
     private var notification: some View {
-        MacCard(title: "Notification", systemImage: "bell",
+        MacCard(title: "Notification", icon: .bell,
                 note: "Shows a message on the band. The text goes to the band only.") {
-            TextField("Title", text: $title)
-                .textFieldStyle(.roundedBorder)
-            TextField("Message", text: $message, axis: .vertical)
-                .textFieldStyle(.roundedBorder)
+            TextField("Title", text: $title, prompt: .placeholder("Title"))
+                .pixelField()
+            TextField("Message", text: $message, prompt: .placeholder("Message"), axis: .vertical)
+                .pixelField()
                 .lineLimit(2...4)
             Button("Send to the band") { model.notify(band.id, title: title, body: message) }
                 .buttonStyle(.macSecondary)
@@ -115,13 +115,13 @@ struct MacControlsPane: View {
 
     private var monitoring: some View {
         let read = model.settings[band.id] ?? [:]
-        return MacCard(title: "Health monitoring", systemImage: "waveform.path.ecg",
+        return MacCard(title: "Health monitoring", icon: .activity,
                        note: "How often the band measures. Read the settings first. A change is written only when you press Apply, and the row then shows what the band answers.") {
             Button(read.isEmpty ? "Read from the band" : "Read again") { model.readSettings(band.id) }
                 .buttonStyle(.macSecondary)
                 .disabled(!ready)
             if read.isEmpty {
-                MacText("No setting to show. Freeband shows a setting only as the band returned it at the last read.", secondary: true)
+                MacText("No setting to show. Monoband shows a setting only as the band returned it at the last read.", secondary: true)
             }
             if let body = read[.heartRate], let mode = MiMonitoring.heartRateMode(body) {
                 MacSettingRow(title: "Heart rate", current: mode, options: Self.heartRateOptions(mode), enabled: ready) {
@@ -178,22 +178,27 @@ private struct MacSettingRow<Value: Hashable>: View {
     @State private var choice: Value?
 
     var body: some View {
-        HStack(spacing: MacSpace.s) {
-            Picker(title, selection: Binding(get: { choice ?? current }, set: { choice = $0 })) {
-                ForEach(options, id: \.value) { Text($0.name).tag($0.value) }
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: MacSpace.s) {
+                PixelSelect(title: title, selection: Binding(get: { choice ?? current }, set: { choice = $0 }),
+                            options: options.map(\.value), label: name)
+                    .padding(.horizontal, 12)
+                    .pixelFrame(.control)
+                    .frame(maxWidth: 420)
+                Button("Apply") {
+                    if let choice { apply(choice) }
+                }
+                .buttonStyle(.macSecondary)
+                .disabled(!enabled || choice == nil || choice == current)
             }
-            .frame(maxWidth: 360)
-            Button("Apply") {
-                if let choice { apply(choice) }
-            }
-            .buttonStyle(.macSecondary)
-            .disabled(!enabled || choice == nil || choice == current)
-            Text("On the band: \(options.first { $0.value == current }?.name ?? "unknown")")
-                .font(.fb(MacType.caption))
-                .foregroundStyle(MacColor.textSecondary)
-            Spacer(minLength: 0)
+            Text("On the band: \(name(current))")
+                .font(.pixel(MacType.caption))
+                .foregroundStyle(PixelColor.dim)
         }
-        .font(.fb(MacType.subhead))
         .onChange(of: current) { choice = nil }
+    }
+
+    private func name(_ value: Value) -> String {
+        options.first { $0.value == value }?.name ?? "unknown"
     }
 }

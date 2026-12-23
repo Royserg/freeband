@@ -20,72 +20,102 @@ struct MonitoringView: View {
     private var busy: Bool { link.phase.isBusy }
 
     var body: some View {
-        Form {
-            if let band {
-                let heartRate = model.monitoring(band, .heartRate)
-                let spo2 = model.monitoring(band, .spo2)
-                let stress = model.monitoring(band, .stress)
-                if heartRate == nil, spo2 == nil, stress == nil {
-                    Section {
+        ScrollView {
+            VStack(alignment: .leading, spacing: FBSpace.l) {
+                if let band {
+                    settings(band)
+                }
+            }
+            .padding(.horizontal, FBSpace.gutter)
+            .padding(.vertical, FBSpace.m)
+            .containerRelativeFrame(.horizontal, alignment: .leading)
+        }
+        .fbScreen()
+        .disabled(busy)
+        .pixelNavigationBar(String(localized: "Health monitoring"))
+        .onAppear { if let band, !busy { model.readMonitoring(band) } }
+    }
+
+    @ViewBuilder private func settings(_ band: Band) -> some View {
+        let heartRate = model.monitoring(band, .heartRate)
+        let spo2 = model.monitoring(band, .spo2)
+        let stress = model.monitoring(band, .stress)
+        if heartRate == nil, spo2 == nil, stress == nil {
+            Card {
+                VStack(alignment: .leading, spacing: FBSpace.s) {
+                    HStack(alignment: .firstTextBaseline, spacing: FBSpace.s) {
+                        if busy { PixelSpinner() }
                         Text(busy ? String(localized: "Reading from the band…")
                                   : String(localized: "Couldn't read the settings. Close Mi Fitness, keep the band close and try again."))
+                            .textStyle(.body)
                             .foregroundStyle(.textSecondary)
-                        if !busy {
-                            Button(String(localized: "Try again")) { model.readMonitoring(band) }
-                        }
+                            .fixedSize(horizontal: false, vertical: true)
                     }
-                    .fbFormRow()
-                }
-                if let heartRate, let mode = MiMonitoring.heartRateMode(heartRate) {
-                    Section {
-                        Picker(String(localized: "Heart rate"), selection: Binding(get: { mode }, set: {
-                            model.writeMonitoring(band, .heartRate, MiMonitoring.heartRate(heartRate, mode: $0))
-                        })) {
-                            Text("Off").tag(MiMonitoring.HeartRateMode.off)
-                            Text("Smart").tag(MiMonitoring.HeartRateMode.smart)
-                            ForEach(Self.intervals(mode), id: \.self) {
-                                Text(FBFormat.duration(minutes: Double($0))).tag(MiMonitoring.HeartRateMode.every($0))
-                            }
-                        }
-                        if let sleep = MiMonitoring.sleepHeartRate(heartRate) {
-                            Toggle(String(localized: "Heart rate during sleep"), isOn: Binding(get: { sleep }, set: {
-                                model.writeMonitoring(band, .heartRate, MiMonitoring.heartRate(heartRate, sleep: $0))
-                            }))
-                        }
-                    } footer: {
-                        Text("Every minute gives Strain and resting heart rate the most to work with, and uses the most battery.")
+                    if !busy {
+                        Button(String(localized: "Try again")) { model.readMonitoring(band) }
+                            .buttonStyle(.fbSecondary(fullWidth: true))
                     }
-                    .fbFormRow()
-                }
-                if let spo2, let mode = MiMonitoring.spo2Mode(spo2) {
-                    Section {
-                        Picker(String(localized: "Blood oxygen"), selection: Binding(get: { mode }, set: {
-                            model.writeMonitoring(band, .spo2, MiMonitoring.spo2(spo2, mode: $0))
-                        })) {
-                            Text("Off").tag(0)
-                            // shortcut: "during sleep" (1) is only listed when the band reports it; a Band 10
-                            // accepts it but shows it as off. List it for all once a band is seen to honour it.
-                            if mode == 1 { Text("During sleep").tag(1) }
-                            Text("All day").tag(2)
-                        }
-                    }
-                    .fbFormRow()
-                }
-                if let stress, let allDay = MiMonitoring.stressAllDay(stress) {
-                    Section {
-                        Toggle(String(localized: "Stress, all day"), isOn: Binding(get: { allDay }, set: {
-                            model.writeMonitoring(band, .stress, MiMonitoring.stress(stress, allDay: $0))
-                        }))
-                    }
-                    .fbFormRow()
                 }
             }
         }
-        .fbFormStyle()
-        .disabled(busy)
-        .navigationTitle(String(localized: "Health monitoring"))
-        .navigationBarTitleDisplayMode(.inline)
-        .onAppear { if let band, !busy { model.readMonitoring(band) } }
+        if let heartRate, let mode = MiMonitoring.heartRateMode(heartRate) {
+            VStack(alignment: .leading, spacing: FBSpace.xs) {
+                Card {
+                    VStack(alignment: .leading, spacing: FBSpace.xs) {
+                        PixelSelect(title: String(localized: "Heart rate"), selection: Binding(get: { mode }, set: {
+                            model.writeMonitoring(band, .heartRate, MiMonitoring.heartRate(heartRate, mode: $0))
+                        }), options: [.off, .smart] + Self.intervals(mode).map(MiMonitoring.HeartRateMode.every),
+                                    label: Self.label)
+                        if let sleep = MiMonitoring.sleepHeartRate(heartRate) {
+                            PixelDivider()
+                            toggle(String(localized: "Heart rate during sleep"), isOn: Binding(get: { sleep }, set: {
+                                model.writeMonitoring(band, .heartRate, MiMonitoring.heartRate(heartRate, sleep: $0))
+                            }))
+                        }
+                    }
+                }
+                Footnote(String(localized: "Every minute gives Strain and resting heart rate the most to work with, and uses the most battery."))
+            }
+        }
+        if let spo2, let mode = MiMonitoring.spo2Mode(spo2) {
+            Card {
+                // shortcut: "during sleep" (1) is only listed when the band reports it; a Band 10
+                // accepts it but shows it as off. List it for all once a band is seen to honour it.
+                PixelSelect(title: String(localized: "Blood oxygen"), selection: Binding(get: { mode }, set: {
+                    model.writeMonitoring(band, .spo2, MiMonitoring.spo2(spo2, mode: $0))
+                }), options: mode == 1 ? [0, 1, 2] : [0, 2]) {
+                    switch $0 {
+                    case 0: String(localized: "Off")
+                    case 1: String(localized: "During sleep")
+                    default: String(localized: "All day")
+                    }
+                }
+            }
+        }
+        if let stress, let allDay = MiMonitoring.stressAllDay(stress) {
+            Card {
+                toggle(String(localized: "Stress, all day"), isOn: Binding(get: { allDay }, set: {
+                    model.writeMonitoring(band, .stress, MiMonitoring.stress(stress, allDay: $0))
+                }))
+            }
+        }
+    }
+
+    private func toggle(_ title: String, isOn: Binding<Bool>) -> some View {
+        Toggle(isOn: isOn) {
+            Text(title)
+                .textStyle(.body)
+                .foregroundStyle(.textPrimary)
+        }
+        .toggleStyle(.pixel)
+    }
+
+    private static func label(_ mode: MiMonitoring.HeartRateMode) -> String {
+        switch mode {
+        case .off: String(localized: "Off")
+        case .smart: String(localized: "Smart")
+        case .every(let minutes): FBFormat.duration(minutes: Double(minutes))
+        }
     }
 
     /// 1, 10 and 30 minutes, plus the band's own interval when it is another one.

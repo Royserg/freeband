@@ -313,7 +313,7 @@ final class MacScanner: NSObject, ObservableObject {
         case .unauthorized:
             status = CBCentralManager.authorization == .restricted
                 ? "Bluetooth is restricted on this Mac."
-                : "Freeband is not allowed to use Bluetooth. Allow it in System Settings › Privacy & Security › Bluetooth."
+                : "Monoband is not allowed to use Bluetooth. Allow it in System Settings › Privacy & Security › Bluetooth."
         case .unsupported:
             status = "This Mac has no Bluetooth Low Energy."
         @unknown default:

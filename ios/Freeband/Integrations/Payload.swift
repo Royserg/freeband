@@ -283,7 +283,7 @@ enum Exporter {
 
     private static func save(_ data: Data, ext: String) throws -> URL {
         let day = Date().formatted(.iso8601.year().month().day())
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("freeband-\(day).\(ext)")
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("monoband-\(day).\(ext)")
         try data.write(to: url, options: .completeFileProtection)
         return url
     }

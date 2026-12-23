@@ -1,5 +1,5 @@
 #!/bin/sh
-# Archives Freeband, signs it for the App Store from the shared cobanov-signing keychain and
+# Archives Monoband, signs it for the App Store from the shared cobanov-signing keychain and
 # uploads it to TestFlight with an App Store Connect API key: no Apple ID, no password prompts.
 #
 #   sh tools/testflight.sh               # archive, export and upload
@@ -69,10 +69,10 @@ PATH=/usr/bin:/bin:/usr/sbin:/sbin:$PATH xcodebuild -exportArchive -quiet -archi
   -exportPath "$BUILD/export" -exportOptionsPlist "$BUILD/ExportOptions.plist"
 restore_list
 
-IPA="$BUILD/export/Freeband.ipa"
-INFO="$BUILD/Freeband.xcarchive/Products/Applications/Freeband.app/Info.plist"
-echo "Freeband $(plutil -extract CFBundleShortVersionString raw "$INFO") ($(plutil -extract CFBundleVersion raw "$INFO")): $IPA"
-codesign -dvv "$BUILD/Freeband.xcarchive/Products/Applications/Freeband.app" 2>&1 | grep -E '^Authority=Apple Distribution'
+IPA="$BUILD/export/Monoband.ipa"
+INFO="$BUILD/Freeband.xcarchive/Products/Applications/Monoband.app/Info.plist"
+echo "Monoband $(plutil -extract CFBundleShortVersionString raw "$INFO") ($(plutil -extract CFBundleVersion raw "$INFO")): $IPA"
+codesign -dvv "$BUILD/Freeband.xcarchive/Products/Applications/Monoband.app" 2>&1 | grep -E '^Authority=Apple Distribution'
 
 [ "$1" = "--no-upload" ] && exit 0
 xcrun altool --upload-app -f "$IPA" -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"

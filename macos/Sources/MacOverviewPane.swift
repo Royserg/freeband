@@ -17,7 +17,7 @@ struct MacOverviewPane: View {
     private var sensors: some View {
         let scanner = model.scanner
         let active = model.sensorsActive(band.id)
-        return MacCard(title: "Standard sensors", systemImage: "heart.text.square",
+        return MacCard(title: "Standard sensors", icon: .heartPulse,
                        note: "Battery and heart rate through the standard Bluetooth services. No key and no login, and nothing is changed on the band.") {
             SensorFigures(scanner: scanner, active: active)
             Button(active ? "Stop reading" : "Read sensors") {
@@ -41,7 +41,7 @@ struct MacOverviewPane: View {
 
         var body: some View {
             HStack(alignment: .top, spacing: MacSpace.l) {
-                MacFigure(title: "Heart rate", value: active ? scanner.heartRate.map { "\($0)" } : nil, unit: "bpm", tint: MacColor.heart)
+                MacFigure(title: "Heart rate", value: active ? scanner.heartRate.map { "\($0)" } : nil, unit: "bpm")
                 MacFigure(title: "Battery", value: active ? scanner.battery.map { "\($0)" } : nil, unit: "%")
             }
         }
@@ -55,7 +55,7 @@ struct MacOverviewPane: View {
         let progress = model.progress(for: band.id)
         let ended = model.sessions[band.id]
         let idle = !model.sessionBusy
-        return MacCard(title: "Band session", systemImage: "lock.open",
+        return MacCard(title: "Band session", icon: .lockOpen,
                        note: "With this band's key: battery, live statistics and the files the band stored. A sync never deletes a file on the band.") {
             if !hasKey {
                 MacBanner(tone: .info, title: "No key on this Mac",
@@ -69,22 +69,22 @@ struct MacOverviewPane: View {
                 MacFigure(title: readout?.charging == true ? "Battery, charging" : "Battery",
                           value: readout?.battery.map { "\($0)" }, unit: "%")
                 MacFigure(title: "Heart rate", value: readout?.stats.flatMap { $0.heartRate > 0 ? "\($0.heartRate)" : nil },
-                          unit: "bpm", tint: MacColor.heart)
-                MacFigure(title: "Steps today", value: readout?.stats.map { Int($0.steps).formatted() }, tint: MacColor.activity)
+                          unit: "bpm")
+                MacFigure(title: "Steps today", value: readout?.stats.map { Int($0.steps).formatted() })
                 MacFigure(title: "Active energy", value: readout?.stats.map { Int($0.calories).formatted() }, unit: "kcal")
                 MacFigure(title: "Hours with standing", value: readout?.stats.map { "\($0.standingHours)" })
             }
             if let progress {
-                HStack(spacing: 8) {
-                    ProgressView().controlSize(.small)
-                    MacText(progress)
-                }
-                .accessibilityElement(children: .combine)
+                MacProgressLine(text: progress)
                 if let files = readout?.files, files.total > 0 {
-                    ProgressView(value: Double(min(files.done, files.total)), total: Double(files.total)) {
-                        Text("\(files.done) of \(files.total) files")
-                            .font(.fb(MacType.caption))
-                            .foregroundStyle(MacColor.textSecondary)
+                    let count = "\(files.done) of \(files.total) files"
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(count)
+                            .font(.pixel(MacType.caption))
+                            .foregroundStyle(PixelColor.dim)
+                            .accessibilityHidden(true)
+                        PixelProgressBar(value: Double(min(files.done, files.total)) / Double(files.total))
+                            .accessibilityLabel(count)
                     }
                 }
             } else if model.running != nil {

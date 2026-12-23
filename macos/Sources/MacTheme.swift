@@ -1,82 +1,48 @@
-import AppKit
 import SwiftUI
 
-// Freeband's design tokens on the Mac. The values come from design/tokens.json through
-// ios/Freeband/UI/Design/Tokens.generated.swift; this file maps them to AppKit and SwiftUI.
-
-extension NSColor {
-    /// A token colour that follows dark mode and Increase Contrast.
-    convenience init(token: FBTokenTable.ColorEntry) {
-        self.init(name: nil) { appearance in
-            let hex: UInt32
-            switch appearance.bestMatch(from: [.aqua, .darkAqua, .accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua]) {
-            case .darkAqua: hex = token.dark
-            case .accessibilityHighContrastAqua: hex = token.lightContrast
-            case .accessibilityHighContrastDarkAqua: hex = token.darkContrast
-            default: hex = token.light
-            }
-            return NSColor(srgbRed: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255,
-                           blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
-        }
-    }
-}
-
-enum MacColor {
-    private typealias T = FBTokenTable.Colors
-
-    static let canvas = Color(nsColor: NSColor(token: T.canvas))
-    static let surface = Color(nsColor: NSColor(token: T.surface))
-    static let raised = Color(nsColor: NSColor(token: T.raised))
-    static let hairline = Color(nsColor: NSColor(token: T.hairline))
-    static let hairlineStrong = Color(nsColor: NSColor(token: T.hairlineStrong))
-    static let textPrimary = Color(nsColor: NSColor(token: T.textPrimary))
-    static let textBody = Color(nsColor: NSColor(token: T.textBody))
-    static let textSecondary = Color(nsColor: NSColor(token: T.textSecondary))
-    static let textTertiary = Color(nsColor: NSColor(token: T.textTertiary))
-    static let action = Color(nsColor: NSColor(token: T.action))
-    static let actionPressed = Color(nsColor: NSColor(token: T.actionPressed))
-    static let onAction = Color(nsColor: NSColor(token: T.onAction))
-    static let destructive = Color(nsColor: NSColor(token: T.destructive))
-    static let good = Color(nsColor: NSColor(token: T.good))
-    static let fair = Color(nsColor: NSColor(token: T.fair))
-    static let low = Color(nsColor: NSColor(token: T.low))
-    static let activity = Color(nsColor: NSColor(token: T.activity))
-    static let heart = Color(nsColor: NSColor(token: T.heart))
-}
+// The pixel style on the Mac. Colours, fonts and shapes come from the kit that the iPhone
+// uses too (ios/Freeband/UI/Design/Pixel); this file has the parts only the Mac window needs.
 
 typealias MacType = FBTokenTable.TypeScale
 typealias MacSpace = FBTokenTable.Space
 
-extension Font {
-    /// Open Sauce Sans in the token's size and weight; the system font when the bundle has no fonts.
-    static func fb(_ entry: FBTokenTable.TypeEntry) -> Font {
-        let name = entry.weight >= 600 ? FBTokenTable.FontName.semibold
-            : entry.weight >= 500 ? FBTokenTable.FontName.medium : FBTokenTable.FontName.regular
-        let font = Font.custom(name, size: entry.size)
-        return entry.isFigure ? font.monospacedDigit() : font
+/// The window's look, chosen in the View menu.
+enum MacAppearance: String, CaseIterable, Identifiable {
+    case system, light, dark
+
+    static let key = "appearance"
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .system: return "System"
+        case .light: return "Light"
+        case .dark: return "Dark"
+        }
+    }
+
+    /// Set on the application, so sheets, popovers and panels follow it too.
+    @MainActor func apply() {
+        switch self {
+        case .system: NSApp.appearance = nil
+        case .light: NSApp.appearance = NSAppearance(named: .aqua)
+        case .dark: NSApp.appearance = NSAppearance(named: .darkAqua)
+        }
     }
 }
 
 extension MacVerdict.Tone {
-    var color: Color {
+    var icon: PixelSymbol {
         switch self {
-        case .good: return MacColor.good
-        case .info: return MacColor.activity
-        case .warning: return MacColor.fair
-        case .error: return MacColor.low
+        case .good: return .circleCheck
+        case .info: return .info
+        case .warning: return .triangleAlert
+        case .error: return .octagonX
         }
     }
 
-    var systemImage: String {
-        switch self {
-        case .good: return "checkmark.circle.fill"
-        case .info: return "info.circle.fill"
-        case .warning: return "exclamationmark.triangle.fill"
-        case .error: return "xmark.octagon.fill"
-        }
-    }
-
-    /// Spoken before the text, since the colour and the symbol are not read.
+    /// Spoken before the text, since the frame and the symbol are not read.
     var spoken: String {
         switch self {
         case .good: return "Done"
@@ -90,55 +56,13 @@ extension MacVerdict.Tone {
 // MARK: - Buttons
 
 struct MacButtonStyle: ButtonStyle {
-    enum Kind { case primary, secondary, destructive }
-
-    var kind = Kind.secondary
+    var kind = PixelButtonKind.secondary
 
     func makeBody(configuration: Configuration) -> some View {
-        Face(kind: kind, configuration: configuration)
-    }
-
-    private struct Face: View {
-        let kind: Kind
-        let configuration: Configuration
-        @Environment(\.isEnabled) private var isEnabled
-
-        var body: some View {
-            let shape = RoundedRectangle(cornerRadius: 11, style: .continuous)
-            configuration.label
-                .font(.fb(MacType.button))
-                .lineLimit(1)
-                .padding(.horizontal, 14)
-                .frame(minHeight: 34)
-                .foregroundStyle(foreground)
-                .background(background, in: shape)
-                .overlay(shape.strokeBorder(border, lineWidth: 1))
-                .contentShape(shape)
-                .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
-        }
-
-        private var foreground: Color {
-            guard isEnabled else { return MacColor.textTertiary }
-            switch kind {
-            case .primary: return MacColor.onAction
-            case .secondary: return MacColor.textPrimary
-            case .destructive: return MacColor.destructive
-            }
-        }
-
-        private var background: Color {
-            switch kind {
-            case .primary:
-                guard isEnabled else { return MacColor.hairline }
-                return configuration.isPressed ? MacColor.actionPressed : MacColor.action
-            case .secondary, .destructive:
-                return configuration.isPressed ? MacColor.hairline : MacColor.raised
-            }
-        }
-
-        private var border: Color {
-            kind == .primary ? .clear : MacColor.hairlineStrong
-        }
+        configuration.label
+            .font(.pixel(MacType.button))
+            .lineLimit(1)
+            .modifier(PixelButtonChrome(kind: kind, isPressed: configuration.isPressed, minHeight: 34))
     }
 }
 
@@ -148,27 +72,77 @@ extension ButtonStyle where Self == MacButtonStyle {
     static var macDestructive: MacButtonStyle { MacButtonStyle(kind: .destructive) }
 }
 
+// MARK: - Lists
+
+/// A row of a pixel list; the chosen one is inverted.
+struct MacRowStyle: ButtonStyle {
+    let selected: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(selected ? PixelColor.onInk : PixelColor.ink)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .background(selected ? PixelColor.action : configuration.isPressed ? PixelColor.raised : .clear,
+                        in: PixelRectangle.control)
+            .contentShape(Rectangle())
+    }
+}
+
+/// The up and down arrows move the choice once the list was clicked or has the keyboard focus.
+private struct MacArrowSelection<ID: Hashable>: ViewModifier {
+    let ids: [ID]
+    let selected: ID?
+    let select: (ID) -> Void
+
+    @FocusState private var focused: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .focusable()
+            .focused($focused)
+            .focusEffectDisabled()
+            .simultaneousGesture(TapGesture().onEnded { focused = true })
+            .onMoveCommand { direction in
+                guard direction == .up || direction == .down, !ids.isEmpty else { return }
+                let next = selected.flatMap { ids.firstIndex(of: $0) }
+                    .map { min(max($0 + (direction == .up ? -1 : 1), 0), ids.count - 1) } ?? 0
+                select(ids[next])
+            }
+    }
+}
+
+extension View {
+    func macArrowSelection<ID: Hashable>(_ ids: [ID], selected: ID?, select: @escaping (ID) -> Void) -> some View {
+        modifier(MacArrowSelection(ids: ids, selected: selected, select: select))
+    }
+}
+
 // MARK: - Parts
 
 /// A titled surface. `note` says in one line what the card is for.
 struct MacCard<Content: View>: View {
     let title: String
-    let systemImage: String
+    let icon: PixelSymbol
     var note: String?
     @ViewBuilder var content: Content
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: FBTokenTable.Radius.card, style: .continuous)
-        VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 3) {
-                Label(title, systemImage: systemImage)
-                    .font(.fb(MacType.headline))
-                    .foregroundStyle(MacColor.textPrimary)
-                    .accessibilityAddTraits(.isHeader)
+        VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 10) {
+                    PixelIcon(icon)
+                    Text(title)
+                        .font(.pixel(MacType.headline))
+                        .accessibilityAddTraits(.isHeader)
+                }
+                .foregroundStyle(PixelColor.ink)
                 if let note {
                     Text(note)
-                        .font(.fb(MacType.subhead))
-                        .foregroundStyle(MacColor.textSecondary)
+                        .font(.pixel(MacType.subhead))
+                        .foregroundStyle(PixelColor.dim)
+                        .lineSpacing(3)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -176,8 +150,7 @@ struct MacCard<Content: View>: View {
         }
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .topLeading)
-        .background(MacColor.surface, in: shape)
-        .overlay(shape.strokeBorder(MacColor.hairline, lineWidth: 1))
+        .pixelFrame()
     }
 }
 
@@ -186,21 +159,20 @@ struct MacFigure: View {
     let title: String
     let value: String?
     var unit = ""
-    var tint = MacColor.textPrimary
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 4) {
             Text(title)
-                .font(.fb(MacType.caption))
-                .foregroundStyle(MacColor.textSecondary)
+                .font(.pixel(MacType.caption))
+                .foregroundStyle(PixelColor.dim)
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text(value ?? "–")
-                    .font(.fb(MacType.figureL))
-                    .foregroundStyle(value == nil ? MacColor.textTertiary : tint)
+                    .font(.pixel(MacType.figureL))
+                    .foregroundStyle(value == nil ? PixelColor.ghost : PixelColor.ink)
                 if value != nil, !unit.isEmpty {
                     Text(unit)
-                        .font(.fb(MacType.subhead))
-                        .foregroundStyle(MacColor.textSecondary)
+                        .font(.pixel(MacType.subhead))
+                        .foregroundStyle(PixelColor.dim)
                 }
             }
         }
@@ -211,7 +183,8 @@ struct MacFigure: View {
     }
 }
 
-/// A message with a tone: the symbol and the title carry the meaning, not the colour alone.
+/// A message with a tone: the symbol and the title carry the meaning; a warning and an error
+/// also have a bright frame.
 struct MacBanner<Actions: View>: View {
     let tone: MacVerdict.Tone
     var title: String?
@@ -219,21 +192,19 @@ struct MacBanner<Actions: View>: View {
     @ViewBuilder var actions: Actions
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: FBTokenTable.Radius.control, style: .continuous)
-        HStack(alignment: .top, spacing: 10) {
-            Image(systemName: tone.systemImage)
-                .foregroundStyle(tone.color)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 10) {
-                VStack(alignment: .leading, spacing: 3) {
+        HStack(alignment: .top, spacing: 12) {
+            PixelIcon(tone.icon)
+                .foregroundStyle(PixelColor.ink)
+            VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
                     if let title {
                         Text(title)
-                            .font(.fb(MacType.button))
-                            .foregroundStyle(MacColor.textPrimary)
+                            .font(.pixel(MacType.button))
+                            .foregroundStyle(PixelColor.ink)
                     }
                     Text(text)
-                        .font(.fb(MacType.subhead))
-                        .foregroundStyle(MacColor.textBody)
+                        .font(.pixel(MacType.subhead))
+                        .foregroundStyle(PixelColor.body)
                         .lineSpacing(3)
                         .textSelection(.enabled)
                         .fixedSize(horizontal: false, vertical: true)
@@ -244,9 +215,9 @@ struct MacBanner<Actions: View>: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(12)
-        .background(tone.color.opacity(0.10), in: shape)
-        .overlay(shape.strokeBorder(tone.color.opacity(0.45), lineWidth: 1))
+        .padding(14)
+        .pixelFrame(.control, fill: PixelColor.raised,
+                    line: tone == .warning || tone == .error ? PixelColor.ink : PixelColor.line)
     }
 }
 
@@ -260,30 +231,31 @@ extension MacBanner where Actions == EmptyView {
     }
 }
 
-/// A short state with a dot: "Not connected", "Logged in".
+/// A short state with a mark: "Not connected", "Logged in".
 struct MacChip: View {
     let text: String
     var tone: MacVerdict.Tone?
     var busy = false
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 8) {
             if busy {
-                ProgressView().controlSize(.small)
+                PixelSpinner(size: 12)
+            } else if let tone {
+                PixelIcon(tone.icon, size: 12)
             } else {
-                Circle()
-                    .fill(tone?.color ?? MacColor.textTertiary)
+                Rectangle()
+                    .strokeBorder(PixelColor.dim, lineWidth: 2)
                     .frame(width: FBTokenTable.Size.statusGlyph, height: FBTokenTable.Size.statusGlyph)
             }
             Text(text)
-                .font(.fb(MacType.subhead))
-                .foregroundStyle(MacColor.textBody)
+                .font(.pixel(MacType.subhead))
                 .lineLimit(1)
         }
+        .foregroundStyle(PixelColor.body)
         .padding(.horizontal, 12)
-        .frame(minHeight: 28)
-        .background(MacColor.surface, in: Capsule())
-        .overlay(Capsule().strokeBorder(MacColor.hairlineStrong, lineWidth: 1))
+        .frame(minHeight: 34)
+        .pixelFrame(.control)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Status: \(text)")
     }
@@ -301,11 +273,76 @@ struct MacText: View {
 
     var body: some View {
         Text(text)
-            .font(.fb(MacType.subhead))
-            .foregroundStyle(secondary ? MacColor.textSecondary : MacColor.textBody)
+            .font(.pixel(MacType.subhead))
+            .foregroundStyle(secondary ? PixelColor.dim : PixelColor.body)
             .lineSpacing(3)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+extension Text {
+    /// A field's prompt, dimmer than typed text: AppKit draws it in the field's own colour.
+    static func placeholder(_ text: String) -> Text {
+        Text(text).foregroundStyle(PixelColor.ghost)
+    }
+}
+
+/// The whole area when there is nothing to show.
+struct MacEmpty<Actions: View>: View {
+    let icon: PixelSymbol
+    let title: String
+    let text: String
+    @ViewBuilder var actions: Actions
+
+    var body: some View {
+        VStack(spacing: MacSpace.s) {
+            PixelIcon(icon, size: 48)
+                .foregroundStyle(PixelColor.dim)
+            Text(title)
+                .font(.pixel(MacType.title))
+                .foregroundStyle(PixelColor.ink)
+                .multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
+            Text(text)
+                .font(.pixel(MacType.body))
+                .foregroundStyle(PixelColor.dim)
+                .multilineTextAlignment(.center)
+                .lineSpacing(4)
+                .frame(maxWidth: 460)
+            actions
+        }
+        .padding(MacSpace.xl)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+extension MacEmpty where Actions == EmptyView {
+    init(icon: PixelSymbol, title: String, text: String) {
+        self.init(icon: icon, title: title, text: text) { EmptyView() }
+    }
+}
+
+/// The frame of a sheet or panel that asks for something, like the kit's dialog.
+struct MacDialog<Content: View>: View {
+    let title: String
+    let message: String
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: MacSpace.s) {
+            Text(title)
+                .font(.pixel(MacType.headline))
+                .foregroundStyle(PixelColor.ink)
+                .accessibilityAddTraits(.isHeader)
+            MacText(message)
+            content
+        }
+        .padding(20)
+        .pixelFrame(.card, fill: PixelColor.paper, line: PixelColor.ink)
+        .padding(16)
+        .frame(width: 412)
+        .background(PixelColor.paper)
     }
 }
 

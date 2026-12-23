@@ -1,9 +1,9 @@
 #!/bin/sh
 # Builds an unsigned Release .ipa for sideloading with SideStore or AltStore, which sign the app
-# with the installer's own Apple ID. No certificate, profile or team needed: Freeband has no
+# with the installer's own Apple ID. No certificate, profile or team needed: Monoband has no
 # entitlements of its own.
 #
-#   sh tools/build-ipa.sh        # from ios/; writes build/Freeband.ipa
+#   sh tools/build-ipa.sh        # from ios/; writes build/Monoband.ipa
 #
 # The build number is the repository's commit count, as in testflight.sh. Building rewrites the
 # string catalogs (strings marked stale, translations flipped to needs_review); they are put back
@@ -29,10 +29,10 @@ xcodebuild build -quiet \
   -destination 'generic/platform=iOS' -derivedDataPath "$BUILD/DerivedData" \
   CURRENT_PROJECT_VERSION="$BUILD_NUMBER" CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO
 
-# An .ipa is a zip of Payload/Freeband.app.
-rm -rf "$BUILD/Payload" "$BUILD/Freeband.ipa"
+# An .ipa is a zip of Payload/Monoband.app.
+rm -rf "$BUILD/Payload" "$BUILD/Monoband.ipa"
 mkdir -p "$BUILD/Payload"
-cp -R "$BUILD/DerivedData/Build/Products/Release-iphoneos/Freeband.app" "$BUILD/Payload/"
-(cd "$BUILD" && zip -qry Freeband.ipa Payload)
+cp -R "$BUILD/DerivedData/Build/Products/Release-iphoneos/Monoband.app" "$BUILD/Payload/"
+(cd "$BUILD" && zip -qry Monoband.ipa Payload)
 rm -rf "$BUILD/Payload"
-echo "$BUILD/Freeband.ipa (build $BUILD_NUMBER)"
+echo "$BUILD/Monoband.ipa (build $BUILD_NUMBER)"

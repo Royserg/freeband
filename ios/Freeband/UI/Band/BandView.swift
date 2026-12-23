@@ -18,7 +18,7 @@ struct BandView: View {
                 } else {
                     ScrollView {
                         VStack(alignment: .leading, spacing: FBSpace.l) {
-                            EmptyState(systemImage: "rectangle.portrait", title: String(localized: "No band yet"),
+                            EmptyState(icon: .watch, title: String(localized: "No band yet"),
                                        message: String(localized: "Scan your band, find it with Bluetooth or use an existing pairing."),
                                        actionTitle: String(localized: "Add band")) { router.addingBand = true }
                             settingsCard
@@ -27,7 +27,7 @@ struct BandView: View {
                         .containerRelativeFrame(.horizontal, alignment: .leading)
                     }
                     .fbScreen()
-                    .navigationTitle(String(localized: "Band"))
+                    .pixelNavigationBar(String(localized: "Band"), large: true)
                 }
             }
             .routeDestinations()
@@ -37,7 +37,7 @@ struct BandView: View {
     private var settingsCard: some View {
         ListCard {
             NavigationLink(value: Route.settings) {
-                ListRow(title: String(localized: "Freeband settings"), systemImage: "gearshape", showsDivider: false)
+                ListRow(title: String(localized: "Monoband settings"), icon: .settings, showsDivider: false)
             }
             .buttonStyle(.fbRow)
         }
@@ -89,8 +89,7 @@ private struct BandPage: View {
                             StatusLine(name: band.macSuffix.map { String(localized: "ID \($0)") } ?? band.shortName,
                                        battery: nil, state: BandPresentation.statusState(link, band), lastSync: band.lastSyncAt)
                             if BandPresentation.isSyncing(link, band), let progress = link.fileProgress, progress.total > 0 {
-                                ProgressView(value: Double(progress.done), total: Double(progress.total))
-                                    .tint(.textPrimary)
+                                PixelProgressBar(value: Double(progress.done) / Double(progress.total))
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -99,27 +98,27 @@ private struct BandPage: View {
                 BandContextCard(band: band)
 
                 QuickActionRow {
-                    QuickActionButton(title: String(localized: "Sync"), systemImage: "arrow.triangle.2.circlepath",
+                    QuickActionButton(title: String(localized: "Sync"), icon: .refreshCw,
                                       isBusy: BandPresentation.isSyncing(link, band)) { model.start(band, .sync) }
                         .disabled(link.phase.isBusy)
                     if band.supportsFind {
-                        QuickActionButton(title: String(localized: "Find"), systemImage: "dot.radiowaves.left.and.right",
+                        QuickActionButton(title: String(localized: "Find"), icon: .vibrate,
                                           isOn: router.isFinding) {
                             if router.isFinding { router.stopFinding(band, model: model) } else { router.find(band, model: model) }
                         }
                     }
-                    QuickActionButton(title: String(localized: "Notify"), systemImage: "text.bubble") { notifying = true }
-                    QuickActionButton(title: String(localized: "Live HR"), systemImage: "heart",
+                    QuickActionButton(title: String(localized: "Notify"), icon: .messageSquareText) { notifying = true }
+                    QuickActionButton(title: String(localized: "Live HR"), icon: .heart,
                                       isOn: BandPresentation.isLive(link, band)) { router.startLive(band, model: model) }
                 }
 
                 ListCard {
                     NavigationLink(value: Route.catalog(band.id, .watchFaces)) {
-                        ListRow(title: String(localized: "Watch faces"), systemImage: "applewatch.watchface")
+                        ListRow(title: String(localized: "Watch faces"), icon: .watch)
                     }
                     .buttonStyle(.fbRow)
                     NavigationLink(value: Route.catalog(band.id, .nativeApps)) {
-                        ListRow(title: String(localized: "Native apps"), systemImage: "square.grid.2x2",
+                        ListRow(title: String(localized: "Native apps"), icon: .layoutGrid,
                                 showsDivider: false)
                     }
                     .buttonStyle(.fbRow)
@@ -127,24 +126,24 @@ private struct BandPage: View {
 
                 ListCard {
                     NavigationLink(value: Route.monitoring(band.id)) {
-                        ListRow(title: String(localized: "Health monitoring"), systemImage: "heart.text.square")
+                        ListRow(title: String(localized: "Health monitoring"), icon: .heartPulse)
                     }
                     .buttonStyle(.fbRow)
                     NavigationLink(value: Route.bandOptions(band.id)) {
                         ListRow(title: String(localized: "Connection and data"),
-                                value: stayConnected ? String(localized: "Stays connected") : nil, systemImage: "link")
+                                value: stayConnected ? String(localized: "Stays connected") : nil, icon: .link)
                     }
                     .buttonStyle(.fbRow)
                     NavigationLink(value: Route.aboutBand(band.id)) {
                         ListRow(title: String(localized: "About this band"), value: band.firmware,
-                                systemImage: "info.circle", showsDivider: false)
+                                icon: .info, showsDivider: false)
                     }
                     .buttonStyle(.fbRow)
                 }
 
                 ListCard {
                     NavigationLink(value: Route.settings) {
-                        ListRow(title: String(localized: "Freeband settings"), systemImage: "gearshape", showsDivider: false)
+                        ListRow(title: String(localized: "Monoband settings"), icon: .settings, showsDivider: false)
                     }
                     .buttonStyle(.fbRow)
                 }
@@ -160,25 +159,15 @@ private struct BandPage: View {
         .sheet(isPresented: $notifying) { NotifySheet(band: band) }
     }
 
-    /// "Band 10 Pro ⌄" in the top corner when there is more than one band.
+    /// Top of the page when there is more than one band.
     private var switcher: some View {
-        HStack {
-            Spacer()
-            Menu {
-                Picker(String(localized: "Band"), selection: $selectedBand) {
-                    ForEach(bands) { b in Text(b.displayName).tag(b.id.uuidString) }
-                }
-            } label: {
-                HStack(spacing: FBSpace.xxs) {
-                    Text(band.displayName)
-                    Image(systemName: "chevron.down").font(.system(size: 11, weight: .medium))
-                }
-                .textStyle(.subhead)
-                .foregroundStyle(.textPrimary)
-                .frame(minHeight: FBSize.minTarget)
-            }
-            .accessibilityLabel(Text("Switch band"))
+        PixelSelect(title: String(localized: "Switch band"),
+                    selection: Binding(get: { band.id.uuidString }, set: { selectedBand = $0 }),
+                    options: bands.map(\.id.uuidString)) { id in
+            bands.first { $0.id.uuidString == id }?.displayName ?? ""
         }
+        .padding(.horizontal, FBSpace.s)
+        .pixelFrame(.control)
     }
 
     private func liveState(_ now: Date) -> BandRender.LiveState {
@@ -205,7 +194,7 @@ struct NotifySheet: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var link: BandLink
     @Environment(\.dismiss) private var dismiss
-    @State private var title = "Freeband"
+    @State private var title = "Monoband"
     @State private var message = String(localized: "Hello wrist, it's your phone.")
     @State private var sent = false
 
@@ -216,24 +205,18 @@ struct NotifySheet: View {
             SheetHeader(title: String(localized: "Send a notification"))
             ScrollView {
                 VStack(alignment: .leading, spacing: FBSpace.m) {
-                    VStack(spacing: 0) {
-                        TextField(String(localized: "Title"), text: $title)
-                            .padding(FBSpace.s)
-                        Rectangle().fill(.hairline).frame(height: FBStroke.hairline).padding(.leading, FBSpace.s)
-                        TextField(String(localized: "Message"), text: $message, axis: .vertical)
-                            .lineLimit(2...4)
-                            .padding(FBSpace.s)
-                    }
-                    .textStyle(.body)
-                    .foregroundStyle(.textPrimary)
-                    .fbCardBackground()
+                    TextField(String(localized: "Title"), text: $title)
+                        .pixelField()
+                    TextField(String(localized: "Message"), text: $message, axis: .vertical)
+                        .lineLimit(2...4)
+                        .pixelField()
 
                     if sent, link.bandID == band.id, link.phase != .idle {
                         Text(status)
                             .textStyle(.subhead)
                             .foregroundStyle(isFailure ? Color.textPrimary : Color.textSecondary)
                     }
-                    Footnote(String(localized: "Close Mi Fitness first. Freeband connects to the band for a moment and then lets go."))
+                    Footnote(String(localized: "Close Mi Fitness first. Monoband connects to the band for a moment and then lets go."))
                 }
                 .padding(.horizontal, FBSpace.gutter)
                 .padding(.top, FBSpace.xs)
@@ -287,7 +270,7 @@ struct AboutBandView: View {
                     }
                     ListCard {
                         Button { rereading = true } label: {
-                            ListRow(title: String(localized: "Read the key again"), systemImage: "key", showsDivider: false)
+                            ListRow(title: String(localized: "Read the key again"), icon: .keyRound, showsDivider: false)
                         }
                         .buttonStyle(.fbRow)
                     }
@@ -297,7 +280,7 @@ struct AboutBandView: View {
                             model.remove(band)
                             dismiss()
                         }
-                        Footnote(String(localized: "Removing only deletes the band from Freeband. Its pairing in Mi Fitness stays."))
+                        Footnote(String(localized: "Removing only deletes the band from Monoband. Its pairing in Mi Fitness stays."))
                     }
                 }
                 .padding(.horizontal, FBSpace.gutter)
@@ -305,8 +288,7 @@ struct AboutBandView: View {
             }
         }
         .fbScreen()
-        .navigationTitle(matches.first?.displayName ?? String(localized: "About this band"))
-        .navigationBarTitleDisplayMode(.inline)
+        .pixelNavigationBar(matches.first?.displayName ?? String(localized: "About this band"))
         .sheet(isPresented: $rereading) {
             KeyImportSheet(title: String(localized: "Read the key again")) { _ in rereading = false }
         }

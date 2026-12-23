@@ -159,7 +159,7 @@ final class AppModel: ObservableObject {
     /// Shows a notification on the band.
     func notify(_ band: Band, title: String, body: String) {
         notificationID &+= 1
-        start(band, .send([MiAuth.notificationCommand(id: notificationID, appName: "Freeband", title: title, body: body)]))
+        start(band, .send([MiAuth.notificationCommand(id: notificationID, appName: "Monoband", title: title, body: body)]))
     }
 
     /// Starts or stops the band vibrating so it can be found; nothing for a band that ignores it.

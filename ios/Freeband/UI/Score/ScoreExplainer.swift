@@ -214,7 +214,7 @@ struct ScoreMethodView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: FBSpace.l) {
                 Card {
-                    VStack(alignment: .leading, spacing: FBSpace.s) {
+                    VStack(alignment: .leading, spacing: FBSpace.m) {
                         ForEach(Array(paragraphs.enumerated()), id: \.offset) { _, text in
                             Text(text)
                                 .textStyle(.body)
@@ -252,11 +252,11 @@ struct ScoreMethodView: View {
                 }
             }
             .padding(.horizontal, FBSpace.gutter)
+            .padding(.top, FBSpace.xs)
             .padding(.bottom, FBSpace.xl)
         }
         .fbScreen()
-        .navigationTitle(String(localized: "How \(kind.name) works"))
-        .navigationBarTitleDisplayMode(.inline)
+        .pixelNavigationBar(String(localized: "How \(kind.name) works"))
     }
 
     private var paragraphs: [String] {

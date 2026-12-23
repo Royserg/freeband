@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A slider over a few named stops ("Off, 100 … 150 bpm"): 2pt track, a tick per stop, a 24pt
+/// A slider over a few named stops ("Off, 100 … 150 bpm"): pixel track, a block per stop, a square
 /// thumb and a caption under each stop. Drag or tap snaps to a stop with a selection haptic;
 /// VoiceOver adjusts it like a stepper. At large text the captions thin to first/middle/last.
 struct SnapSlider<Value: Hashable>: View {
@@ -92,13 +92,12 @@ struct SnapSlider<Value: Hashable>: View {
             ForEach(stops.indices, id: \.self) { i in
                 Rectangle()
                     .fill(i <= index ? Color.textPrimary : Color.hairlineStrong)
-                    .frame(width: FBStroke.notch, height: 8)
-                    .offset(x: x(for: i, width: width) - FBStroke.notch / 2, y: mid - 4)
+                    .frame(width: FBStroke.sliderTrack, height: 12)
+                    .offset(x: x(for: i, width: width) - FBStroke.sliderTrack / 2, y: mid - 6)
             }
-            Circle()
-                .fill(isEnabled ? Color.textPrimary : Color.textTertiary)
-                .overlay(Circle().stroke(.surface, lineWidth: FBStroke.gap))
+            Color.clear
                 .frame(width: thumb, height: thumb)
+                .pixelFrame(.tiny, fill: isEnabled ? Color.textPrimary : Color.textTertiary, line: .surface)
                 .offset(x: thumbX - thumb / 2, y: mid - thumb / 2)
         }
         .frame(width: width, height: FBSize.minTarget, alignment: .topLeading)
@@ -113,11 +112,10 @@ struct SnapSlider<Value: Hashable>: View {
         }()
         let current = index
         let last = stops.count - 1
-        let bold = legibilityWeight == .bold
         return Canvas { context, size in
             for i in stops.indices where shown.contains(i) {
                 let text = Text(label(stops[i]))
-                    .font(.fb(.caption, bold: bold))
+                    .font(.fb(.caption))
                     .foregroundStyle(i == current ? Color.textPrimary : Color.textSecondary)
                 let anchor: UnitPoint = i == 0 ? .topLeading : i == last ? .topTrailing : .top
                 let anchorX = i == 0 ? 0 : i == last ? size.width : x(for: i, width: size.width)
@@ -127,8 +125,6 @@ struct SnapSlider<Value: Hashable>: View {
         .frame(height: captionHeight)
         .accessibilityHidden(true)
     }
-
-    @Environment(\.legibilityWeight) private var legibilityWeight
 
     @ScaledMetric(relativeTo: .caption) private var captionHeight: CGFloat = 16
 }

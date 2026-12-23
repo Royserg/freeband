@@ -80,8 +80,7 @@ struct ContributorRow: View {
         if let note {
             HStack(spacing: FBSpace.xxs) {
                 if flagged {
-                    Image(systemName: "exclamationmark.circle")
-                        .font(.system(size: 12, weight: .medium))
+                    PixelIcon(.circleAlert, size: 12)
                         .foregroundStyle(.low)
                 }
                 Text(note)

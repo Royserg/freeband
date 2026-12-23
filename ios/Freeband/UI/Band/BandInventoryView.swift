@@ -30,12 +30,10 @@ struct BandInventoryView: View {
                         Button("Return to clock") { choosingClock = true }
                             .buttonStyle(.fbPrimary)
                             .disabled(!canManage)
-                            .confirmationDialog("Return to clock", isPresented: $choosingClock, titleVisibility: .visible) {
-                                ForEach(inventory.clocks) { clock in
-                                    Button(clock.name) { if canManage { request(.restore(clock)) } }
-                                }
-                                Button("Cancel", role: .cancel) {}
-                            }
+                            .pixelDialog(String(localized: "Return to clock"), isPresented: $choosingClock,
+                                         actions: inventory.clocks.map { clock in
+                                             PixelDialogAction(clock.name) { if canManage { request(.restore(clock)) } }
+                                         })
                         Footnote(String(localized: "Choose an installed clock to leave the installer. No package will be deleted."))
                     }
                 }
@@ -87,7 +85,7 @@ struct BandInventoryView: View {
                                 .padding(.trailing, FBSpace.s)
                             }
                         }
-                        if item.id != items.last?.id { Divider().padding(.leading, FBSpace.s) }
+                        if item.id != items.last?.id { PixelDivider().padding(.leading, FBSpace.s) }
                     }
                 }
             }

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Copies the app's database off an iPhone that runs a development-signed Freeband
+# Copies the app's database off an iPhone that runs a development-signed Monoband
 # (tools/device-install.sh), to look at what the band really sent.
 #
 #   sh tools/device-pull.sh <folder> <device name>

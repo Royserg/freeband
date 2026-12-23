@@ -32,40 +32,40 @@ enum FBTokenTable {
     }
 
     enum Colors {
-        static let canvas = ColorEntry(name: "canvas", light: 0xF3F5F8, dark: 0x07090D, lightContrast: 0xF3F5F8, darkContrast: 0x07090D)
-        static let surface = ColorEntry(name: "surface", light: 0xFFFFFF, dark: 0x11151C, lightContrast: 0xFFFFFF, darkContrast: 0x11151C)
-        static let raised = ColorEntry(name: "raised", light: 0xFFFFFF, dark: 0x1A202A, lightContrast: 0xFFFFFF, darkContrast: 0x1A202A)
-        static let hairline = ColorEntry(name: "hairline", light: 0xE4E8EE, dark: 0x1F2632, lightContrast: 0xC3CAD4, darkContrast: 0x333D4D)
-        static let hairlineStrong = ColorEntry(name: "hairlineStrong", light: 0xCDD3DC, dark: 0x2B3442, lightContrast: 0x7E8896, darkContrast: 0x647084)
-        static let textPrimary = ColorEntry(name: "textPrimary", light: 0x0D1117, dark: 0xF5F7FA, lightContrast: 0x0D1117, darkContrast: 0xF5F7FA)
-        static let textBody = ColorEntry(name: "textBody", light: 0x2B3340, dark: 0xC9D1DC, lightContrast: 0x2B3340, darkContrast: 0xC9D1DC)
-        static let textSecondary = ColorEntry(name: "textSecondary", light: 0x566173, dark: 0x93A0B2, lightContrast: 0x3E4756, darkContrast: 0xBCC6D4)
-        static let textTertiary = ColorEntry(name: "textTertiary", light: 0x8A94A3, dark: 0x5D6878, lightContrast: 0x667080, darkContrast: 0x8490A2)
-        static let action = ColorEntry(name: "action", light: 0x0D1117, dark: 0xF5F7FA, lightContrast: 0x0D1117, darkContrast: 0xF5F7FA)
-        static let actionPressed = ColorEntry(name: "actionPressed", light: 0x2B3340, dark: 0xC9D1DC, lightContrast: 0x2B3340, darkContrast: 0xC9D1DC)
-        static let onAction = ColorEntry(name: "onAction", light: 0xFFFFFF, dark: 0x07090D, lightContrast: 0xFFFFFF, darkContrast: 0x07090D)
-        static let destructive = ColorEntry(name: "destructive", light: 0xC62F34, dark: 0xFF7A7D, lightContrast: 0xC62F34, darkContrast: 0xFF7A7D)
-        static let good = ColorEntry(name: "good", light: 0x0E9F6E, dark: 0x35E0A1, lightContrast: 0x0E9F6E, darkContrast: 0x35E0A1)
-        static let fair = ColorEntry(name: "fair", light: 0xB27500, dark: 0xFFC043, lightContrast: 0xB27500, darkContrast: 0xFFC043)
-        static let low = ColorEntry(name: "low", light: 0xC62F34, dark: 0xFF5A5F, lightContrast: 0xC62F34, darkContrast: 0xFF5A5F)
-        static let sleep = ColorEntry(name: "sleep", light: 0x5B45D6, dark: 0x8E7BFF, lightContrast: 0x5B45D6, darkContrast: 0x8E7BFF)
-        static let activity = ColorEntry(name: "activity", light: 0x1272D6, dark: 0x3BA7FF, lightContrast: 0x1272D6, darkContrast: 0x3BA7FF)
-        static let heart = ColorEntry(name: "heart", light: 0xD02868, dark: 0xFF5C93, lightContrast: 0xD02868, darkContrast: 0xFF5C93)
-        static let stageDeep = ColorEntry(name: "stageDeep", light: 0x3F2BB0, dark: 0x5B45E8, lightContrast: 0x3F2BB0, darkContrast: 0x5B45E8)
-        static let stageLight = ColorEntry(name: "stageLight", light: 0x5B45D6, dark: 0x8E7BFF, lightContrast: 0x5B45D6, darkContrast: 0x8E7BFF)
-        static let stageRem = ColorEntry(name: "stageRem", light: 0x9A8AF0, dark: 0xC7BDFF, lightContrast: 0x9A8AF0, darkContrast: 0xC7BDFF)
-        static let stageAwake = ColorEntry(name: "stageAwake", light: 0x566173, dark: 0x93A0B2, lightContrast: 0x3E4756, darkContrast: 0xBCC6D4)
-        static let zone1 = ColorEntry(name: "zone1", light: 0xF3C2D4, dark: 0x5A2A40, lightContrast: 0xF3C2D4, darkContrast: 0x5A2A40)
-        static let zone2 = ColorEntry(name: "zone2", light: 0xEC9CBB, dark: 0x853457, lightContrast: 0xEC9CBB, darkContrast: 0x853457)
-        static let zone3 = ColorEntry(name: "zone3", light: 0xE374A0, dark: 0xB03F6E, lightContrast: 0xE374A0, darkContrast: 0xB03F6E)
-        static let zone4 = ColorEntry(name: "zone4", light: 0xD94D84, dark: 0xD94D82, lightContrast: 0xD94D84, darkContrast: 0xD94D82)
-        static let zone5 = ColorEntry(name: "zone5", light: 0xD02868, dark: 0xFF5C93, lightContrast: 0xD02868, darkContrast: 0xFF5C93)
-        static let bandStrap = ColorEntry(name: "bandStrap", light: 0x2C2F36, dark: 0x33363D, lightContrast: 0x2C2F36, darkContrast: 0x33363D)
-        static let bandBody = ColorEntry(name: "bandBody", light: 0x171A20, dark: 0x4A4E57, lightContrast: 0x171A20, darkContrast: 0x4A4E57)
-        static let bandFramePro = ColorEntry(name: "bandFramePro", light: 0xA9ACB2, dark: 0xB4B7BD, lightContrast: 0xA9ACB2, darkContrast: 0xB4B7BD)
+        static let canvas = ColorEntry(name: "canvas", light: 0xFFFFFF, dark: 0x000000, lightContrast: 0xFFFFFF, darkContrast: 0x000000)
+        static let surface = ColorEntry(name: "surface", light: 0xFFFFFF, dark: 0x0A0A0A, lightContrast: 0xFFFFFF, darkContrast: 0x0A0A0A)
+        static let raised = ColorEntry(name: "raised", light: 0xFFFFFF, dark: 0x141414, lightContrast: 0xFFFFFF, darkContrast: 0x141414)
+        static let hairline = ColorEntry(name: "hairline", light: 0xD6D6D6, dark: 0x2E2E2E, lightContrast: 0x999999, darkContrast: 0x555555)
+        static let hairlineStrong = ColorEntry(name: "hairlineStrong", light: 0x111111, dark: 0x5C5C5C, lightContrast: 0x000000, darkContrast: 0x8A8A8A)
+        static let textPrimary = ColorEntry(name: "textPrimary", light: 0x000000, dark: 0xFFFFFF, lightContrast: 0x000000, darkContrast: 0xFFFFFF)
+        static let textBody = ColorEntry(name: "textBody", light: 0x222222, dark: 0xDADADA, lightContrast: 0x222222, darkContrast: 0xDADADA)
+        static let textSecondary = ColorEntry(name: "textSecondary", light: 0x555555, dark: 0x9E9E9E, lightContrast: 0x333333, darkContrast: 0xCCCCCC)
+        static let textTertiary = ColorEntry(name: "textTertiary", light: 0x8C8C8C, dark: 0x626262, lightContrast: 0x666666, darkContrast: 0x8E8E8E)
+        static let action = ColorEntry(name: "action", light: 0x000000, dark: 0xFFFFFF, lightContrast: 0x000000, darkContrast: 0xFFFFFF)
+        static let actionPressed = ColorEntry(name: "actionPressed", light: 0x333333, dark: 0xC4C4C4, lightContrast: 0x333333, darkContrast: 0xC4C4C4)
+        static let onAction = ColorEntry(name: "onAction", light: 0xFFFFFF, dark: 0x000000, lightContrast: 0xFFFFFF, darkContrast: 0x000000)
+        static let destructive = ColorEntry(name: "destructive", light: 0x000000, dark: 0xFFFFFF, lightContrast: 0x000000, darkContrast: 0xFFFFFF)
+        static let good = ColorEntry(name: "good", light: 0x000000, dark: 0xFFFFFF, lightContrast: 0x000000, darkContrast: 0xFFFFFF)
+        static let fair = ColorEntry(name: "fair", light: 0x4A4A4A, dark: 0xB8B8B8, lightContrast: 0x4A4A4A, darkContrast: 0xB8B8B8)
+        static let low = ColorEntry(name: "low", light: 0x777777, dark: 0x7A7A7A, lightContrast: 0x777777, darkContrast: 0x7A7A7A)
+        static let sleep = ColorEntry(name: "sleep", light: 0x000000, dark: 0xFFFFFF, lightContrast: 0x000000, darkContrast: 0xFFFFFF)
+        static let activity = ColorEntry(name: "activity", light: 0x000000, dark: 0xFFFFFF, lightContrast: 0x000000, darkContrast: 0xFFFFFF)
+        static let heart = ColorEntry(name: "heart", light: 0x000000, dark: 0xFFFFFF, lightContrast: 0x000000, darkContrast: 0xFFFFFF)
+        static let stageDeep = ColorEntry(name: "stageDeep", light: 0x000000, dark: 0xFFFFFF, lightContrast: 0x000000, darkContrast: 0xFFFFFF)
+        static let stageLight = ColorEntry(name: "stageLight", light: 0x808080, dark: 0x8C8C8C, lightContrast: 0x808080, darkContrast: 0x8C8C8C)
+        static let stageRem = ColorEntry(name: "stageRem", light: 0x3A3A3A, dark: 0xCFCFCF, lightContrast: 0x3A3A3A, darkContrast: 0xCFCFCF)
+        static let stageAwake = ColorEntry(name: "stageAwake", light: 0xBBBBBB, dark: 0x4D4D4D, lightContrast: 0xBBBBBB, darkContrast: 0x4D4D4D)
+        static let zone1 = ColorEntry(name: "zone1", light: 0xDDDDDD, dark: 0x333333, lightContrast: 0xDDDDDD, darkContrast: 0x333333)
+        static let zone2 = ColorEntry(name: "zone2", light: 0xBBBBBB, dark: 0x555555, lightContrast: 0xBBBBBB, darkContrast: 0x555555)
+        static let zone3 = ColorEntry(name: "zone3", light: 0x888888, dark: 0x808080, lightContrast: 0x888888, darkContrast: 0x808080)
+        static let zone4 = ColorEntry(name: "zone4", light: 0x555555, dark: 0xB3B3B3, lightContrast: 0x555555, darkContrast: 0xB3B3B3)
+        static let zone5 = ColorEntry(name: "zone5", light: 0x111111, dark: 0xFFFFFF, lightContrast: 0x111111, darkContrast: 0xFFFFFF)
+        static let bandStrap = ColorEntry(name: "bandStrap", light: 0x2A2A2A, dark: 0x2A2A2A, lightContrast: 0x2A2A2A, darkContrast: 0x2A2A2A)
+        static let bandBody = ColorEntry(name: "bandBody", light: 0x1A1A1A, dark: 0x4A4A4A, lightContrast: 0x1A1A1A, darkContrast: 0x4A4A4A)
+        static let bandFramePro = ColorEntry(name: "bandFramePro", light: 0xACACAC, dark: 0xB8B8B8, lightContrast: 0xACACAC, darkContrast: 0xB8B8B8)
         static let bandScreen = ColorEntry(name: "bandScreen", light: 0x000000, dark: 0x000000, lightContrast: 0x000000, darkContrast: 0x000000)
         static let bandScreenText = ColorEntry(name: "bandScreenText", light: 0xF4F4F4, dark: 0xF4F4F4, lightContrast: 0xF4F4F4, darkContrast: 0xF4F4F4)
-        static let bandScreenDim = ColorEntry(name: "bandScreenDim", light: 0x8E9198, dark: 0x8E9198, lightContrast: 0x8E9198, darkContrast: 0x8E9198)
+        static let bandScreenDim = ColorEntry(name: "bandScreenDim", light: 0x8E8E8E, dark: 0x8E8E8E, lightContrast: 0x8E8E8E, darkContrast: 0x8E8E8E)
 
         static let all: [ColorEntry] = [
             canvas,
@@ -131,8 +131,8 @@ enum FBTokenTable {
 
     enum Radius {
         static let chart: CGFloat = 0
-        static let control: CGFloat = 14
-        static let card: CGFloat = 20
+        static let control: CGFloat = 4
+        static let card: CGFloat = 8
 
         static let all: [(name: String, value: CGFloat)] = [
             ("chart", chart),
@@ -142,14 +142,14 @@ enum FBTokenTable {
     }
 
     enum Stroke {
-        static let hairline: CGFloat = 1
-        static let track: CGFloat = 1
+        static let hairline: CGFloat = 2
+        static let track: CGFloat = 2
         static let notch: CGFloat = 2
-        static let arcHome: CGFloat = 9
-        static let arcDetail: CGFloat = 14
+        static let arcHome: CGFloat = 8
+        static let arcDetail: CGFloat = 12
         static let chartLine: CGFloat = 2
-        static let sparkline: CGFloat = 1.5
-        static let sliderTrack: CGFloat = 2
+        static let sparkline: CGFloat = 2
+        static let sliderTrack: CGFloat = 4
         static let contributorBar: CGFloat = 4
         static let zoneBar: CGFloat = 8
         static let gap: CGFloat = 2
@@ -177,8 +177,8 @@ enum FBTokenTable {
         static let segment: CGFloat = 36
         static let quickAction: CGFloat = 56
         static let quickActionColumn: CGFloat = 76
-        static let quickActionIcon: CGFloat = 22
-        static let closeButton: CGFloat = 30
+        static let quickActionIcon: CGFloat = 24
+        static let closeButton: CGFloat = 32
         static let contextCard: CGFloat = 56
         static let sliderThumb: CGFloat = 24
         static let scoreArcHome: CGFloat = 104
@@ -187,8 +187,8 @@ enum FBTokenTable {
         static let sparklineWidth: CGFloat = 56
         static let sparklineHeight: CGFloat = 20
         static let hypnogramRow: CGFloat = 12
-        static let rowIcon: CGFloat = 20
-        static let emptyIcon: CGFloat = 24
+        static let rowIcon: CGFloat = 24
+        static let emptyIcon: CGFloat = 48
         static let statusGlyph: CGFloat = 8
 
         static let all: [(name: String, value: CGFloat)] = [
@@ -216,11 +216,11 @@ enum FBTokenTable {
     }
 
     enum TypeScale {
-        static let figureXL = TypeEntry(name: "figureXL", size: 64, lineHeight: 64, weight: 600, relativeTo: .largeTitle, isFigure: true)
+        static let figureXL = TypeEntry(name: "figureXL", size: 64, lineHeight: 68, weight: 600, relativeTo: .largeTitle, isFigure: true)
         static let figureL = TypeEntry(name: "figureL", size: 40, lineHeight: 44, weight: 600, relativeTo: .largeTitle, isFigure: true)
-        static let title = TypeEntry(name: "title", size: 30, lineHeight: 36, weight: 600, relativeTo: .title, isFigure: false)
-        static let figureM = TypeEntry(name: "figureM", size: 28, lineHeight: 32, weight: 600, relativeTo: .title2, isFigure: true)
-        static let headline = TypeEntry(name: "headline", size: 17, lineHeight: 22, weight: 600, relativeTo: .headline, isFigure: false)
+        static let title = TypeEntry(name: "title", size: 28, lineHeight: 36, weight: 600, relativeTo: .title, isFigure: false)
+        static let figureM = TypeEntry(name: "figureM", size: 26, lineHeight: 32, weight: 600, relativeTo: .title2, isFigure: true)
+        static let headline = TypeEntry(name: "headline", size: 18, lineHeight: 24, weight: 600, relativeTo: .headline, isFigure: false)
         static let body = TypeEntry(name: "body", size: 16, lineHeight: 23, weight: 400, relativeTo: .body, isFigure: false)
         static let button = TypeEntry(name: "button", size: 15, lineHeight: 20, weight: 600, relativeTo: .body, isFigure: false)
         static let figureS = TypeEntry(name: "figureS", size: 16, lineHeight: 20, weight: 600, relativeTo: .body, isFigure: true)
@@ -230,13 +230,14 @@ enum FBTokenTable {
 
     enum FontName {
         static let family = "Open Sauce Sans"
-        static let regular = "OpenSauceSans-Regular"
-        static let medium = "OpenSauceSans-Medium"
-        static let semibold = "OpenSauceSans-SemiBold"
+        static let regular = "GeistPixel-Square"
+        static let medium = "GeistPixel-Square"
+        static let semibold = "GeistPixel-Square"
+        static let display = "GeistPixel-Grid"
     }
 
     enum Motion {
-        static let standard = MotionEntry(c0x: 0.5, c0y: 0, c1x: 0, c1y: 0.75, duration: 0.33)
+        static let standard = MotionEntry(c0x: 0.5, c0y: 0, c1x: 0, c1y: 0.75, duration: 0.15)
         static let arcReveal = MotionEntry(c0x: 0.5, c0y: 0, c1x: 0, c1y: 0.75, duration: 0.66)
     }
 

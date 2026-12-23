@@ -203,7 +203,7 @@ final class BandLink: NSObject, ObservableObject {
                     advice = String(localized: "Bluetooth could not open the connection. Disconnect other devices from the band and keep it awake.")
                 }
                 return number.map { "CBError \($0) · \(advice)" } ?? advice
-            case .channelUnavailable: return String(localized: "This band doesn't offer the Bluetooth channel Freeband uses.")
+            case .channelUnavailable: return String(localized: "This band doesn't offer the Bluetooth channel Monoband uses.")
             case .channelRefused: return String(localized: "The band didn't open its data channel. Try again.")
             case .notRead: return String(localized: "Couldn't read the band.")
             case .connectTimeout: return "The connection to the band did not open in time. This does not say why. Keep the band close and awake, then try again."
@@ -1035,7 +1035,7 @@ final class BandLink: NSObject, ObservableObject {
             guard let target, keyIndex < target.keys.count else { return }
             guard let result = MiAuth.confirmCommand(authKey: target.keys[keyIndex], phoneNonce: phoneNonce,
                                                      watchNonce: watchNonce, watchHmac: watchHmac,
-                                                     deviceName: "Freeband") else {
+                                                     deviceName: "Monoband") else {
                 if keyIndex + 1 < target.keys.count {
                     retryWithNextKey()
                 } else {
@@ -1717,7 +1717,7 @@ final class BandLink: NSObject, ObservableObject {
     static func message(for state: CBManagerState) -> String {
         switch state {
         case .poweredOff: return String(localized: "Bluetooth is off. Turn it on in Control Centre.")
-        case .unauthorized: return String(localized: "Freeband can't use Bluetooth. Allow it in Settings › Freeband.")
+        case .unauthorized: return String(localized: "Monoband can't use Bluetooth. Allow it in Settings › Monoband.")
         case .unsupported: return String(localized: "This device doesn't support Bluetooth LE.")
         default: return String(localized: "Bluetooth isn't ready. Try again in a moment.")
         }
@@ -1930,14 +1930,14 @@ extension BandLink {
         static func explain(_ failure: MiBind.Failure) -> String {
             switch failure {
             case .alreadyBound:
-                return "The band is already paired with a phone or an app (HAVE_BOUND). Freeband does not unpair or reset a band: use the key of that pairing."
+                return "The band is already paired with a phone or an app (HAVE_BOUND). Monoband does not unpair or reset a band: use the key of that pairing."
             case .serverBindRequired:
                 return "The band requires Xiaomi’s server (SERVER_PSK). Choose Pair with Xiaomi for first setup, or use an existing pairing key."
             case .unsupportedVerifyMode(let mode):
-                return "The band asks for a way to pair that Freeband does not know (verify mode \(mode))."
+                return "The band asks for a way to pair that Monoband does not know (verify mode \(mode))."
             case .unsupportedOOB(let mode):
-                return mode == 1 ? "The band wants two numbers compared (NUMERIC_COMPARISON), which Freeband cannot do."
-                    : "The band asks for a confirmation that Freeband does not know (mode \(mode))."
+                return mode == 1 ? "The band wants two numbers compared (NUMERIC_COMPARISON), which Monoband cannot do."
+                    : "The band asks for a confirmation that Monoband does not know (mode \(mode))."
             case .rejectedOnBand:
                 return "The pairing was declined on the band, or the band's prompt ran out."
             case .bandProofMismatch:
@@ -1952,7 +1952,7 @@ extension BandLink {
                 case 10: return "Too many devices are connected to the band (CONNECTION_REACH_LIMIT). Disconnect one and try again."
                 default:
                     let names: [UInt64: String] = [0: "NO_ERROR", 2: "INFO_MISSING", 3: "INVALID_PARAM", 4: "NO_BOUND", 9: "USER_CHANGED", 100: "UNKNOWN"]
-                    return "The band refused command \(step) (\(names[code] ?? "a code Freeband does not know"), account error \(code))."
+                    return "The band refused command \(step) (\(names[code] ?? "a code Monoband does not know"), account error \(code))."
                 }
             }
         }

@@ -29,41 +29,45 @@ struct PhotoFacesView: View {
                     if selected.settings.layout.hasReadings { ExampleReadings() }
                     FaceActions(title: selected.title, canApply: canApply, applying: false, status: status,
                                 percent: nil, apply: applySelected, stop: stop)
-                    HStack {
+                    HStack(spacing: FBSpace.s) {
                         Button("Edit a copy") { editor = selected }
-                        Spacer()
-                        Button("Remove from iPhone", role: .destructive) { removing = true }
+                            .buttonStyle(.fbSecondary(fullWidth: true))
+                        Button("Remove from iPhone") { removing = true }
+                            .buttonStyle(.fbDestructive(fullWidth: true))
                     }
-                    .font(.subheadline)
-                    .alert("Remove this design?", isPresented: $removing) {
-                        Button("Remove", role: .destructive) { Task { await remove(selected.id) } }
-                        Button("Cancel", role: .cancel) {}
-                    } message: {
-                        Text("The photo in Photos and the copy on the band will stay.")
-                    }
+                    .pixelDialog(String(localized: "Remove this design?"), isPresented: $removing,
+                                 message: String(localized: "The photo in Photos and the copy on the band will stay."),
+                                 actions: [PixelDialogAction(String(localized: "Remove"), role: .destructive) {
+                                     Task { await remove(selected.id) }
+                                 }])
                 } else if selection != nil && error == nil {
-                    ProgressView()
+                    PixelSpinner(size: 24)
                 } else if ids.isEmpty {
-                    Image(systemName: "photo.on.rectangle.angled").font(.system(size: 42))
-                        .foregroundStyle(.secondary).padding(.top, FBSpace.l)
+                    PixelIcon(.image, size: 48)
+                        .foregroundStyle(.textSecondary).padding(.top, FBSpace.l)
+                        .accessibilityHidden(true)
                     Text("Use just a photo, or add a clock and readings.")
                         .textStyle(.body).multilineTextAlignment(.center)
                 }
                 PhotosPicker(selection: $pickerItem, matching: .images, preferredItemEncoding: .current) {
-                    Label("Choose photo", systemImage: "plus")
+                    Label {
+                        Text("Choose photo")
+                    } icon: {
+                        PixelIcon(.plus)
+                    }
                 }
-                .buttonStyle(FBSecondaryButtonStyle(fullWidth: true))
+                .buttonStyle(.fbSecondary(fullWidth: true))
                 .disabled(pickerItem != nil)
-                if pickerItem != nil { ProgressView() }
-                if let error { Text(error).font(.footnote).foregroundStyle(.secondary) }
+                if pickerItem != nil { PixelSpinner(size: 24) }
+                if let error { Text(error).textStyle(.subhead).foregroundStyle(.textSecondary) }
                 if !ids.isEmpty {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 86), spacing: 8)], spacing: 12) {
                         ForEach(ids, id: \.self) { id in
                             Button { selection = id } label: {
                                 PhotoThumbnail(id: id)
-                                    .padding(5)
-                                    .overlay(RoundedRectangle(cornerRadius: 17).strokeBorder(
-                                        id == selection ? Color.primary : Color.clear, lineWidth: 2))
+                                    .padding(6)
+                                    .pixelFrame(.card, fill: id == selection ? PixelColor.action : nil,
+                                                line: id == selection ? nil : PixelColor.line)
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel(Text("Photo \(String(id.suffix(4)))"))
@@ -138,9 +142,9 @@ private struct PhotoThumbnail: View {
         Color.black.aspectRatio(0.7, contentMode: .fit)
             .overlay {
                 if let thumbnail { Image(decorative: thumbnail, scale: 1).resizable() }
-                else { Image(systemName: "photo").foregroundStyle(.white) }
+                else { PixelIcon(.image, size: 24).foregroundStyle(.white) }
             }
-            .clipShape(RoundedRectangle(cornerRadius: 13))
+            .clipShape(PixelRectangle.card)
             .task(id: id) {
                 guard let design = try? await PhotoLibrary.shared.read(id),
                       let face = try? await design.settings.render(design.source), !Task.isCancelled else { return }
@@ -160,8 +164,8 @@ private struct PhotoDisplay: View {
                         Image(decorative: image, scale: 1).resizable()
                     }
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 28))
-                .overlay(RoundedRectangle(cornerRadius: 28).strokeBorder(.black.opacity(0.2)))
+                .clipShape(PixelRectangle(radius: 28))
+                .overlay(PixelRectangle(radius: 28).border().fill(PixelColor.line, style: FillStyle(eoFill: true)))
         }
         .accessibilityLabel("Watch face preview")
     }
@@ -170,7 +174,7 @@ private struct PhotoDisplay: View {
 private struct ExampleReadings: View {
     var body: some View {
         Text("Steps, heart rate and battery are examples here. The watch face uses the band’s readings.")
-            .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            .textStyle(.subhead).foregroundStyle(.textSecondary).multilineTextAlignment(.center)
     }
 }
 
@@ -203,7 +207,7 @@ private struct PhotoEditor: View {
                 ZStack {
                     if let background {
                         PhotoDisplay(face: PhotoFace(background: background, layout: settings.layout))
-                    } else { ProgressView() }
+                    } else { PixelSpinner(size: 24) }
                 }
                 .frame(width: width, height: width / 0.7)
                 .contentShape(Rectangle())
@@ -223,48 +227,55 @@ private struct PhotoEditor: View {
             }
             .frame(minHeight: 140, idealHeight: 260, maxHeight: 290)
             .layoutPriority(1)
-            HStack {
-                Image(systemName: "minus.magnifyingglass")
-                Slider(value: Binding(get: { settings.crop.zoom }, set: zoom), in: 1...4)
-                    .accessibilityLabel("Zoom")
+            HStack(spacing: FBSpace.s) {
+                PixelIcon(.zoomOut, size: 24)
+                    .foregroundStyle(.textSecondary)
+                    .accessibilityHidden(true)
+                PixelZoomSlider(value: Binding(get: { settings.crop.zoom }, set: zoom), range: 1...4)
                 Button("Reset") { settings.crop = PhotoCrop() }
+                    .buttonStyle(.fbSecondary)
             }.padding(.horizontal, FBSpace.gutter)
             ScrollView {
                 VStack(spacing: FBSpace.s) {
                     Text(settings.layout.centers.isEmpty
                          ? String(localized: "Drag the photo to frame it. Pinch to zoom.")
                          : String(localized: "Drag a handle to move its widget."))
-                        .textStyle(.subhead).foregroundStyle(.secondary)
+                        .textStyle(.subhead).foregroundStyle(.textSecondary)
                     SegmentedPicker(String(localized: "Filter"), selection: $settings.filter,
                                     options: PhotoFace.Filter.allCases) { $0.label }
                     HStack {
-                        Text("Widgets").font(.headline)
+                        Text("Widgets").textStyle(.headline)
                         Spacer()
                         Button("Photo only") {
                             lastPositions.merge(settings.layout.centers) { _, current in current }
                             settings.layout = PhotoFace.Layout()
                         }
+                        .buttonStyle(.fbSecondary)
                         .disabled(settings.layout.centers.isEmpty)
                     }.padding(.top, FBSpace.xs)
-                    VStack(spacing: 0) {
+                    ListCard {
                         ForEach(PhotoFace.Item.allCases, id: \.self) { item in
-                            if item != .clock { Divider() }
+                            if item != .clock { PixelDivider() }
                             Toggle(isOn: enabled(item)) {
-                                Label(item.title, systemImage: item.symbol).textStyle(.body)
+                                Label {
+                                    Text(item.title).textStyle(.body)
+                                } icon: {
+                                    PixelIcon(item.symbol)
+                                }
+                                .foregroundStyle(.textPrimary)
                             }
-                            .toggleStyle(.switch)
+                            .toggleStyle(.pixel)
+                            .padding(.horizontal, FBSpace.m)
                             .frame(minHeight: 44)
                         }
                     }
-                    .padding(.horizontal, FBSpace.m)
-                    .background(.surface, in: RoundedRectangle(cornerRadius: FBRadius.card))
                     if settings.layout.hasReadings { ExampleReadings() }
                 }
                 .padding(.horizontal, FBSpace.gutter)
                 .padding(.bottom, FBSpace.m)
             }
             .frame(minHeight: 120)
-            if let error { Text(error).font(.footnote).foregroundStyle(.secondary) }
+            if let error { Text(error).textStyle(.subhead).foregroundStyle(.textSecondary) }
         }
         .disabled(saving)
         .interactiveDismissDisabled(saving)
@@ -302,15 +313,20 @@ private struct PhotoEditor: View {
 
     private func handle(_ item: PhotoFace.Item, point: PhotoFace.Point, scale: CGFloat) -> some View {
         let active = moving == item
-        return RoundedRectangle(cornerRadius: 6)
-            .strokeBorder(.white, style: StrokeStyle(lineWidth: active ? 2 : 1, dash: active ? [] : [3, 2]))
+        return Group {
+            if active {
+                PixelRectangle.control.border().fill(.white, style: FillStyle(eoFill: true))
+            } else {
+                Rectangle().strokeBorder(.white, style: StrokeStyle(lineWidth: 2, dash: [4, 4]))
+            }
+        }
             .frame(width: CGFloat(item.halfWidth * 2) * scale + 6, height: 60 * scale + 6)
             .overlay(alignment: .top) {
-                Capsule().fill(.white).frame(width: 22, height: 7)
-                    .overlay(Capsule().fill(.black.opacity(0.6)).frame(width: 12, height: 2))
+                Rectangle().fill(.white).frame(width: 22, height: 8)
+                    .overlay(Rectangle().fill(.black).frame(width: 12, height: 2))
                     .offset(y: -4)
             }
-            .shadow(color: .black, radius: 1.5)
+            .shadow(color: .black, radius: 0, x: 2, y: 2)
             .frame(minWidth: 44, minHeight: 44)
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .named("faceCanvas"))
@@ -390,12 +406,46 @@ private extension PhotoFace.Item {
         }
     }
 
-    var symbol: String {
+    var symbol: PixelSymbol {
         switch self {
-        case .clock: "clock"
-        case .steps: "figure.walk"
-        case .heart: "heart"
-        case .battery: "battery.100"
+        case .clock: .clock
+        case .steps: .footprints
+        case .heart: .heart
+        case .battery: .batteryFull
+        }
+    }
+}
+
+/// A square thumb on a square track. VoiceOver gets the standard slider.
+private struct PixelZoomSlider: View {
+    @Binding var value: CGFloat
+    let range: ClosedRange<CGFloat>
+
+    private static let thumb: CGFloat = 20
+
+    var body: some View {
+        GeometryReader { geometry in
+            let travel = max(1, geometry.size.width - Self.thumb)
+            let x = travel * (value - range.lowerBound) / (range.upperBound - range.lowerBound)
+            ZStack(alignment: .leading) {
+                Rectangle().fill(PixelColor.line).frame(height: 4)
+                Rectangle().fill(PixelColor.ink).frame(width: x, height: 4)
+                Rectangle()
+                    .fill(PixelColor.ink)
+                    .frame(width: Self.thumb, height: Self.thumb)
+                    .offset(x: x)
+            }
+            .frame(maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 0).onChanged { drag in
+                let fraction = min(1, max(0, (drag.location.x - Self.thumb / 2) / travel))
+                value = range.lowerBound + fraction * (range.upperBound - range.lowerBound)
+            })
+        }
+        .frame(height: FBSize.minTarget)
+        .accessibilityRepresentation {
+            Slider(value: $value, in: range)
+                .accessibilityLabel("Zoom")
         }
     }
 }

@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The band and connection status wrap together within the available width.
-/// A leading glyph shows the state: dot nearby, ring out of range, spinner busy, exclamation for an alert.
+/// A leading glyph shows the state: block nearby, hollow block out of range, heart live, spinner busy,
+/// exclamation for an alert.
 struct StatusLine: View {
     enum State: Equatable, Sendable {
         /// Seen nearby, idle.
@@ -47,7 +48,9 @@ struct StatusLine: View {
     static let lowBattery = 10
 
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric(relativeTo: .subheadline) private var glyphBox: CGFloat = 16
+    private var iconSize: CGFloat { dynamicTypeSize.isAccessibilitySize ? 24 : 12 }
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 30)) { timeline in
@@ -62,8 +65,7 @@ struct StatusLine: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if showsChevron {
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 12, weight: .medium))
+                    PixelIcon(.chevronRight, size: 12)
                         .foregroundStyle(.textTertiary)
                         .accessibilityHidden(true)
                 }
@@ -80,22 +82,21 @@ struct StatusLine: View {
 
     @ViewBuilder private var glyph: some View {
         if state.isAlert || (isQuiet && (battery ?? 100) <= Self.lowBattery) {
-            Image(systemName: "exclamationmark.circle.fill")
-                .font(.system(size: 13, weight: .medium))
+            PixelIcon(.circleAlert, size: iconSize)
                 .foregroundStyle(.low)
         } else if state.isBusy {
-            ProgressView()
-                .controlSize(.mini)
-                .tint(.textSecondary)
+            PixelSpinner(size: iconSize, color: .textSecondary)
         } else {
             switch state {
             case .live:
-                Circle().fill(.heart).frame(width: FBSize.statusGlyph, height: FBSize.statusGlyph)
+                PixelIcon(.heart, size: iconSize)
+                    .foregroundStyle(.heart)
             case .outOfRange:
-                Circle().stroke(.textSecondary, lineWidth: 1.5)
-                    .frame(width: FBSize.statusGlyph - 1, height: FBSize.statusGlyph - 1)
+                Rectangle()
+                    .strokeBorder(.textSecondary, lineWidth: 2)
+                    .frame(width: FBSize.statusGlyph, height: FBSize.statusGlyph)
             default:
-                Circle().fill(.textPrimary).frame(width: FBSize.statusGlyph, height: FBSize.statusGlyph)
+                Rectangle().fill(.textPrimary).frame(width: FBSize.statusGlyph, height: FBSize.statusGlyph)
             }
         }
     }

@@ -3,7 +3,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// First run, three steps: what Freeband is (with the one warning that matters), the band's key,
-/// connect. Progress is three hairline segments, read as "Step 1 of 3".
+/// connect. Progress is three segments, read as "Step 1 of 3".
 struct OnboardingView: View {
     @AppStorage("onboarded") private var onboarded = false
     @EnvironmentObject private var session: AppSession
@@ -45,8 +45,8 @@ struct ProgressSegments: View {
         HStack(spacing: FBSpace.xs) {
             ForEach(1...total, id: \.self) { i in
                 Rectangle()
-                    .fill(i <= step ? Color.textPrimary : Color.hairlineStrong)
-                    .frame(height: 2)
+                    .fill(i <= step ? PixelColor.ink : PixelColor.faint)
+                    .frame(height: 8)
             }
         }
         .frame(height: FBSpace.m)
@@ -68,19 +68,38 @@ struct StepTitle: View {
     }
 }
 
+/// The band on a framed stage with a dithered floor, like the title screen of a pixel game.
+private struct BandStage: View {
+    let model: BandRender.Model
+    let battery: Int?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        VStack(spacing: 0) {
+            BandRender(model: model, state: .init(time: Date(), battery: battery),
+                       height: dynamicTypeSize.isAccessibilitySize ? 120 : 200)
+                .padding(.top, FBSpace.l)
+            Rectangle()
+                .fill(PixelDither.quarter.paint())
+                .foregroundStyle(PixelColor.line)
+                .frame(height: 16)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(2)
+        .pixelFrame(.card)
+        .padding(.top, FBSpace.m)
+        .accessibilityHidden(true)
+    }
+}
+
 private struct WelcomeStep: View {
     let next: () -> Void
     let demo: () -> Void
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: FBSpace.m) {
-                BandRender(model: .band10Pro, state: .init(time: Date(), battery: nil),
-                           height: dynamicTypeSize.isAccessibilitySize ? 120 : 200)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, FBSpace.m)
-                    .accessibilityHidden(true)
+                BandStage(model: .band10Pro, battery: nil)
                 StepTitle(text: String(localized: "Your band, only yours."))
                 Text("Scan the code on your band or find it with Bluetooth. No Mi Fitness folder needed.")
                     .textStyle(.body)
@@ -90,18 +109,19 @@ private struct WelcomeStep: View {
                     .textStyle(.body)
                     .foregroundStyle(.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
-                Card {
-                    HStack(alignment: .firstTextBaseline, spacing: FBSpace.s) {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .foregroundStyle(.low)
-                            .accessibilityHidden(true)
-                        Text("Already paired on your Mac? Choose Use existing pairing. Don’t reset the band.")
-                            .textStyle(.body)
-                            .foregroundStyle(.textPrimary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .accessibilityElement(children: .combine)
+                HStack(alignment: .firstTextBaseline, spacing: FBSpace.s) {
+                    PixelIcon(.triangleAlert)
+                        .foregroundStyle(.textPrimary)
+                        .accessibilityHidden(true)
+                    Text("Already paired on your Mac? Choose Use existing pairing. Don’t reset the band.")
+                        .textStyle(.body)
+                        .foregroundStyle(.textPrimary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
+                .padding(FBSpace.m)
+                .overlay(PixelDashedFrame())
+                .accessibilityElement(children: .combine)
                 VStack(alignment: .leading, spacing: FBSpace.xxs) {
                     Button(String(localized: "Try with demo data"), action: demo)
                         .buttonStyle(.fbTertiary)
@@ -135,7 +155,7 @@ struct KeyImportStep: View {
             VStack(alignment: .leading, spacing: FBSpace.m) {
                 StepTitle(text: title)
                     .padding(.top, FBSpace.m)
-                Text("The band only talks to an app that knows its key. Mi Fitness keeps it in its folder on this phone; Freeband reads it from there and stores it only in this phone's keychain.")
+                Text("The band only talks to an app that knows its key. Mi Fitness keeps it in its folder on this phone; Monoband reads it from there and stores it only in this phone's keychain.")
                     .textStyle(.body)
                     .foregroundStyle(.textBody)
                     .fixedSize(horizontal: false, vertical: true)
@@ -165,7 +185,7 @@ struct KeyImportStep: View {
                             Label {
                                 Text(error).fixedSize(horizontal: false, vertical: true)
                             } icon: {
-                                Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.low)
+                                PixelIcon(.circleAlert)
                             }
                             .textStyle(.body)
                             .foregroundStyle(.textPrimary)
@@ -187,7 +207,7 @@ struct KeyImportStep: View {
             .containerRelativeFrame(.horizontal, alignment: .leading)
         }
         .fbPinnedPrimary(found.isEmpty ? String(localized: "Choose folder") : String(localized: "Continue"),
-                         isEnabled: found.isEmpty || !chosen.isEmpty, background: .canvas) {
+                         isEnabled: found.isEmpty || !chosen.isEmpty) {
             if found.isEmpty {
                 picking = true
             } else {
@@ -214,18 +234,20 @@ struct KeyImportStep: View {
             for key in group { if picked { chosen.remove(key.hex) } else { chosen.insert(key.hex) } }
         } label: {
             HStack(spacing: FBSpace.s) {
-                Image(systemName: picked ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 20, weight: .light))
-                    .foregroundStyle(picked ? Color.action : Color.textSecondary)
+                PixelIcon(.check, size: 16)
+                    .foregroundStyle(picked ? PixelColor.onInk : Color.clear)
+                    .frame(width: 24, height: 24)
+                    .pixelFrame(.tiny, fill: picked ? PixelColor.action : PixelColor.surface,
+                                line: picked ? nil : PixelColor.line)
                     .accessibilityHidden(true)
                 ListRow(title: Band.displayName(name: BandKey.bestName(group), mac: lead.mac),
                         subtitle: group.count == 1 ? String(localized: "Key \(lead.masked)")
-                                                   : String(localized: "\(group.count) keys found; Freeband picks the one that works"),
+                                                   : String(localized: "\(group.count) keys found; Monoband picks the one that works"),
                         accessory: .none, showsDivider: false)
             }
             .padding(.leading, FBSpace.s)
             .overlay(alignment: .bottom) {
-                if !last { Rectangle().fill(.hairline).frame(height: FBStroke.hairline).padding(.leading, FBSpace.s) }
+                if !last { PixelDivider().padding(.leading, FBSpace.s) }
             }
         }
         .buttonStyle(.fbRow)
@@ -233,14 +255,17 @@ struct KeyImportStep: View {
     }
 
     private func instruction(_ number: Int, _ text: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: FBSpace.s) {
+        HStack(alignment: .top, spacing: FBSpace.s) {
             Text(verbatim: "\(number)")
                 .textStyle(.figureS)
-                .foregroundStyle(.textSecondary)
-                .frame(minWidth: 16, alignment: .leading)
+                .foregroundStyle(.onAction)
+                .padding(.horizontal, FBSpace.xxs)
+                .frame(minWidth: 28, minHeight: 28)
+                .pixelFrame(.control, fill: PixelColor.action, line: nil)
             Text(text)
                 .textStyle(.body)
                 .foregroundStyle(.textPrimary)
+                .padding(.top, FBSpace.xxs)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
@@ -263,7 +288,7 @@ struct KeyImportSheet: View {
                     added = bands
                 }
             } else {
-                ConnectStep(bands: added, peripheral: peripheral, back: { added = [] }) { done(added) }
+                ConnectStep(bands: added, peripheral: peripheral, background: .raised, back: { added = [] }) { done(added) }
             }
         }
         .fbSheet(.form)
@@ -273,12 +298,12 @@ struct KeyImportSheet: View {
 private struct ConnectStep: View {
     let bands: [Band]
     let peripheral: UUID?
+    var background = Color.canvas
     let back: () -> Void
     let finish: () -> Void
 
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var link: BandLink
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var tried = false
 
     private var band: Band? { bands.first }
@@ -287,12 +312,11 @@ private struct ConnectStep: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: FBSpace.m) {
-                BandRender(model: band.map(BandPresentation.model) ?? .band10Pro,
-                           state: .init(time: Date(), battery: succeeded ? link.battery : nil),
-                           height: dynamicTypeSize.isAccessibilitySize ? 120 : 200)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, FBSpace.m)
-                    .accessibilityHidden(true)
+                if tried && !succeeded && !link.phase.isBusy {
+                    PixelArrowButton(direction: .back, label: String(localized: "Back to setup"), action: back)
+                }
+                BandStage(model: band.map(BandPresentation.model) ?? .band10Pro,
+                          battery: succeeded ? link.battery : nil)
                 StepTitle(text: succeeded ? String(localized: "Connected") : String(localized: "Connect"))
                 if succeeded {
                     Text(summary)
@@ -329,16 +353,13 @@ private struct ConnectStep: View {
                     }
                     .buttonStyle(.fbPrimary)
                     .disabled(link.phase.isBusy || band == nil)
-                    if tried && !link.phase.isBusy {
-                        Button("Back to setup", action: back).buttonStyle(.fbSecondary(fullWidth: true))
-                    }
                     Button(String(localized: "Skip for now"), action: finish)
                         .buttonStyle(.fbTertiary(fullWidth: true))
                 }
             }
             .padding(.horizontal, FBSpace.gutter)
             .padding(.vertical, FBSpace.xs)
-            .background(.canvas)
+            .background(background)
         }
     }
 

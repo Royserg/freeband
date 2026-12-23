@@ -88,6 +88,8 @@ struct DemoBanner: View {
 
     var body: some View {
         HStack(spacing: FBSpace.s) {
+            PixelIcon(.info, size: 16)
+                .foregroundStyle(.textPrimary)
             Text("Demo data. Nothing here comes from a band.")
                 .textStyle(.subhead)
                 .foregroundStyle(.textBody)
@@ -98,5 +100,6 @@ struct DemoBanner: View {
         .padding(.horizontal, FBSpace.gutter)
         .padding(.vertical, FBSpace.xs)
         .background(.surface)
+        .overlay(alignment: .bottom) { PixelDivider() }
     }
 }

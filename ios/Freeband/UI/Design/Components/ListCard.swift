@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// A card of rows (Band controls, Settings): surface, radius 12, rows edge to edge with
-/// hairlines inset to the text.
+/// A card of rows (Band controls, Settings): rows edge to edge with dividers inset to the text.
 struct ListCard<Content: View>: View {
     @ViewBuilder var content: Content
 
@@ -9,26 +8,25 @@ struct ListCard<Content: View>: View {
         VStack(spacing: 0) { content }
             .frame(maxWidth: .infinity)
             .fbCardBackground()
-            .clipShape(RoundedRectangle(cornerRadius: FBRadius.card, style: .continuous))
+            .clipShape(PixelRectangle.card)
     }
 }
 
-/// A 52pt row: optional 20pt icon, title (and subtitle), trailing value, then a chevron or a
+/// A 52pt row: optional icon, title (and subtitle), trailing value, then a chevron or a
 /// toggle. Wrap it in `NavigationLink(value:)` with `.buttonStyle(.fbRow)` for the pressed tone.
 struct ListRow: View {
     enum Accessory {
         case chevron
         case none
-        /// On-state toggles are the one other place action blue appears.
         case toggle(Binding<Bool>)
     }
 
     let title: String
     var subtitle: String?
     var value: String?
-    var systemImage: String?
+    var icon: PixelSymbol?
     var accessory: Accessory = .chevron
-    /// Hairline under the row; turn off for the last row.
+    /// Divider under the row; turn off for the last row.
     var showsDivider = true
 
     @ScaledMetric(relativeTo: .body) private var scaledIcon: CGFloat = FBSize.rowIcon
@@ -39,13 +37,12 @@ struct ListRow: View {
         Group {
             if case .toggle(let isOn) = accessory {
                 Toggle(isOn: isOn) { labels }
-                    .tint(.good)
+                    .toggleStyle(.pixel)
             } else {
                 HStack(spacing: FBSpace.s) {
                     labels
                     if case .chevron = accessory {
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 13, weight: .medium))
+                        PixelIcon(.chevronRight, size: 12)
                             .foregroundStyle(.textTertiary)
                             .accessibilityHidden(true)
                     }
@@ -59,22 +56,18 @@ struct ListRow: View {
         .contentShape(Rectangle())
         .overlay(alignment: .bottom) {
             if showsDivider {
-                Rectangle()
-                    .fill(.hairline)
-                    .frame(height: FBStroke.hairline)
-                    .padding(.leading, FBSpace.s + (systemImage == nil ? 0 : iconSize + FBSpace.s))
+                PixelDivider()
+                    .padding(.leading, FBSpace.s + (icon == nil ? 0 : iconSize + FBSpace.s))
             }
         }
     }
 
     private var labels: some View {
         HStack(spacing: FBSpace.s) {
-            if let systemImage {
-                Image(systemName: systemImage)
-                    .font(.system(size: 17, weight: .light))
+            if let icon {
+                PixelIcon(icon, size: 16)
                     .foregroundStyle(.textPrimary)
                     .frame(width: iconSize, height: iconSize)
-                    .accessibilityHidden(true)
             }
             let stacked = dynamicTypeSize.isAccessibilitySize
             VStack(alignment: .leading, spacing: 2) {
@@ -92,12 +85,13 @@ struct ListRow: View {
                         .foregroundStyle(.textSecondary)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            Spacer(minLength: 0)
             if !stacked, let value {
                 Text(value)
                     .textStyle(.body)
                     .foregroundStyle(.textSecondary)
-                    .lineLimit(1)
+                    .multilineTextAlignment(.trailing)
+                    .lineLimit(2)
             }
         }
     }
@@ -116,27 +110,13 @@ extension ButtonStyle where Self == FBRowButtonStyle {
     static var fbRow: FBRowButtonStyle { FBRowButtonStyle() }
 }
 
-extension View {
-    /// Themed `Form` for system-control settings pages: canvas behind, surface rows.
-    func fbFormStyle() -> some View {
-        scrollContentBackground(.hidden)
-            .background(.canvas)
-            .tint(.good)
-    }
-
-    /// Surface background for a row inside a themed `Form`.
-    func fbFormRow() -> some View {
-        listRowBackground(Color.surface)
-    }
-}
-
 #Preview("ListCard") {
     FBPreviewMatrix {
         ListCard {
-            ListRow(title: "Alarms", value: "2 on", systemImage: "alarm")
-            ListRow(title: "Health monitoring", value: "Smart", systemImage: "heart")
+            ListRow(title: "Alarms", value: "2 on", icon: .alarmClock)
+            ListRow(title: "Health monitoring", value: "Smart", icon: .heart)
             ListRow(title: "Smart wake", subtitle: "Wakes you in light sleep.", accessory: .toggle(.constant(true)))
-            ListRow(title: "About this band", value: "2.1.7", systemImage: "info.circle", showsDivider: false)
+            ListRow(title: "About this band", value: "2.1.7", icon: .info, showsDivider: false)
         }
     }
 }

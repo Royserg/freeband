@@ -31,22 +31,16 @@ private struct NoBandView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: FBSpace.l) {
-                Text("Today")
-                    .textStyle(.title)
-                    .foregroundStyle(.textPrimary)
-                    .accessibilityAddTraits(.isHeader)
-                EmptyState(systemImage: "rectangle.portrait",
-                           title: String(localized: "No band yet"),
-                           message: String(localized: "Scan your band, find it with Bluetooth or use an existing pairing."),
-                           actionTitle: String(localized: "Add band")) { router.addingBand = true }
-            }
-            .padding(.horizontal, FBSpace.gutter)
-            .padding(.top, FBSpace.m)
-            .containerRelativeFrame(.horizontal, alignment: .leading)
+            EmptyState(icon: .watch,
+                       title: String(localized: "No band yet"),
+                       message: String(localized: "Scan your band, find it with Bluetooth or use an existing pairing."),
+                       actionTitle: String(localized: "Add band")) { router.addingBand = true }
+                .padding(.horizontal, FBSpace.gutter)
+                .padding(.top, FBSpace.m)
+                .containerRelativeFrame(.horizontal, alignment: .leading)
         }
         .fbScreen()
-        .toolbar(.hidden, for: .navigationBar)
+        .pixelNavigationBar(String(localized: "Today"), large: true)
     }
 }
 
@@ -59,7 +53,6 @@ private struct TodayContent: View {
     @EnvironmentObject private var router: AppRouter
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.modelContext) private var context
-    @ScaledMetric(relativeTo: .body) private var chevronSize: CGFloat = 17
     @Query private var liveSamples: [Sample]
     @State private var dayOffset = DebugScreen.dayOffset
 
@@ -169,7 +162,10 @@ private struct TodayContent: View {
         ScrollView {
             VStack(alignment: .leading, spacing: FBSpace.l) {
                 VStack(alignment: .leading, spacing: FBSpace.xs) {
-                    header
+                    Text(verdict)
+                        .textStyle(.title)
+                        .foregroundStyle(.textPrimary)
+                        .accessibilityAddTraits(.isHeader)
                     Button { router.tab = .band } label: {
                         StatusLine(name: band.shortName, battery: BandPresentation.battery(link, band),
                                    state: BandPresentation.statusState(link, band), lastSync: band.lastSyncAt,
@@ -199,15 +195,14 @@ private struct TodayContent: View {
                 if isToday, !Profile.load().maxHRIsKnown {
                     NavigationLink(value: Route.profile) {
                         Card {
-                            HStack(alignment: .firstTextBaseline, spacing: FBSpace.s) {
-                                Image(systemName: "person.crop.circle")
+                            HStack(alignment: .top, spacing: FBSpace.s) {
+                                PixelIcon(.circleUser, size: dynamicTypeSize.isAccessibilitySize ? 32 : 24)
                                     .foregroundStyle(.textSecondary)
-                                    .accessibilityHidden(true)
                                 VStack(alignment: .leading, spacing: FBSpace.xxs) {
                                     Text("Add your birth year")
                                         .textStyle(.headline)
                                         .foregroundStyle(.textPrimary)
-                                    Text("Strain is worked out from your maximum heart rate, which depends on your age. Until you add it, Freeband assumes one.")
+                                    Text("Strain is worked out from your maximum heart rate, which depends on your age. Until you add it, Monoband assumes one.")
                                         .textStyle(.subhead)
                                         .foregroundStyle(.textSecondary)
                                         .fixedSize(horizontal: false, vertical: true)
@@ -235,7 +230,7 @@ private struct TodayContent: View {
         }
         .fbScreen()
         .refreshable { await model.syncAndWait(band) }
-        .toolbar(.hidden, for: .navigationBar)
+        .pixelNavigationBar(FBFormat.dayTitle(day.noon)) { pager }
     }
 
     // MARK: header
@@ -246,60 +241,33 @@ private struct TodayContent: View {
         return isToday ? String(localized: "Today") : day.noon.formatted(.dateTime.weekday(.wide))
     }
 
-    private var header: some View {
-        HStack(alignment: .center, spacing: FBSpace.xs) {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(verdict)
-                    .textStyle(.title)
-                    .foregroundStyle(.textPrimary)
-                    .accessibilityAddTraits(.isHeader)
-                Text(FBFormat.dayTitle(day.noon))
-                    .textStyle(.subhead)
-                    .foregroundStyle(.textSecondary)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            pagerButton("chevron.left", label: String(localized: "Previous day"),
-                        enabled: history.firstDay.map { day > $0 } ?? false) { dayOffset -= 1 }
-            pagerButton("chevron.right", label: String(localized: "Next day"), enabled: dayOffset < 0) { dayOffset += 1 }
+    private var pager: some View {
+        HStack(spacing: FBSpace.xxs) {
+            PixelArrowButton(direction: .back, label: String(localized: "Previous day")) { dayOffset -= 1 }
+                .disabled(history.firstDay.map { day <= $0 } ?? true)
+            PixelArrowButton(direction: .forward, label: String(localized: "Next day")) { dayOffset += 1 }
+                .disabled(dayOffset >= 0)
         }
-        .padding(.top, FBSpace.s)
-    }
-
-    private func pagerButton(_ symbol: String, label: String, enabled: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: min(chevronSize, 28), weight: .regular))
-                .foregroundStyle(enabled ? Color.textPrimary : Color.textTertiary)
-                .frame(width: FBSize.minTarget, height: FBSize.minTarget)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(!enabled)
-        .accessibilityLabel(label)
     }
 
     @ViewBuilder private var progressLine: some View {
         if BandPresentation.isSyncing(link, band), let progress = link.fileProgress, progress.total > 0 {
-            ProgressView(value: Double(progress.done), total: Double(progress.total))
-                .progressViewStyle(.linear)
-                .tint(.textPrimary)
+            PixelProgressBar(value: Double(progress.done) / Double(progress.total), height: 8)
                 .accessibilityLabel(Text("Sync progress"))
         }
     }
-
-    // MARK: empty states
 
     private var isFirstSync: Bool { history.isEmpty && liveSamples.isEmpty }
 
     @ViewBuilder private var emptyState: some View {
         if isFirstSync {
-            EmptyState(systemImage: "arrow.triangle.2.circlepath",
+            EmptyState(icon: .refreshCw,
                        title: String(localized: "First sync"),
                        message: String(localized: "Close Mi Fitness, keep the band close and sync. The first sync reads the records the band keeps, up to a week."),
                        actionTitle: String(localized: "Sync")) { model.start(band, .sync) }
                 .disabled(link.phase.isBusy)
         } else if isToday, history.score(.recovery, day) == nil, calibratingNights < 3 {
-            EmptyState(systemImage: "hourglass",
+            EmptyState(icon: .timer,
                        title: String(localized: "Calibrating · \(calibratingNights) of 3 nights"),
                        message: String(localized: "Recovery compares each morning with your normal. Wear the band tonight; it needs three nights to learn it."))
         }
@@ -330,6 +298,7 @@ private struct TodayContent: View {
                                 .textStyle(.subhead)
                                 .foregroundStyle(.textSecondary)
                         }
+                        PixelDivider()
                         VStack(spacing: FBSpace.xxs) {
                             fact(TodayMetric.restingHeartRate.title, history.settledRestingHR(day).map(FBFormat.bpm))
                             fact(String(localized: "HRV"), history.score(day)?.hrv.map { String(localized: "\(Int($0.rounded())) ms") })
@@ -382,9 +351,7 @@ private struct TodayContent: View {
     @ViewBuilder private func confidenceMarker(_ kind: ScoreKind) -> some View {
         if history.score(kind, day) != nil, let confidence = history.confidence(kind, day), confidence.level.isLow {
             HStack(spacing: FBSpace.xxs) {
-                Image(systemName: "circle.lefthalf.filled")
-                    .font(.system(size: 10))
-                    .accessibilityHidden(true)
+                PixelIcon(.contrast, size: 12)
                 Text("Low confidence")
             }
             .textStyle(.caption)

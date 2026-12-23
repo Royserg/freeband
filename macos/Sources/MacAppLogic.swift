@@ -244,7 +244,7 @@ enum MacAppLogic {
         switch error {
         case .bluetoothOff: return "Bluetooth is off. Turn it on in System Settings, then try again."
         case .unauthorized:
-            return "Freeband is not allowed to use Bluetooth. Allow it in System Settings › Privacy & Security › Bluetooth."
+            return "Monoband is not allowed to use Bluetooth. Allow it in System Settings › Privacy & Security › Bluetooth."
         case .bluetoothUnsupported: return "This Mac has no Bluetooth Low Energy."
         case .notFound:
             return "This Mac's Bluetooth does not know this band at the moment. Search until the band is in the list, then try again."

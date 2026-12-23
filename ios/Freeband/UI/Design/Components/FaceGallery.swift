@@ -20,8 +20,8 @@ struct FaceGallery: View {
             }
             if face == .plus {
                 Text("Steps, heart rate and battery are examples here. The watch face uses the band’s readings.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .font(.pixel(FBTokenTable.TypeScale.caption))
+                    .foregroundStyle(PixelColor.dim)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -32,13 +32,10 @@ struct FaceGallery: View {
     }
 
     private var largePreview: some View {
-        screen(face, radius: 42)
+        screen(face, corners: PixelRectangle(radius: 40, pixel: 4))
             .frame(maxWidth: 196)
-            .padding(7)
-            .background(.black, in: RoundedRectangle(cornerRadius: 48, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 48, style: .continuous)
-                .strokeBorder(.linearGradient(colors: [.gray, .black, .gray], startPoint: .topLeading,
-                                              endPoint: .bottomTrailing), lineWidth: 2))
+            .padding(8)
+            .pixelFrame(PixelRectangle(radius: 48, pixel: 4), fill: .black)
             .accessibilityLabel(Text(face.title))
     }
 
@@ -53,21 +50,21 @@ struct FaceGallery: View {
                     Button { selection = item } label: {
                         VStack(spacing: 8) {
                             #if os(macOS)
-                            screen(item, radius: 24).frame(maxWidth: 156)
+                            screen(item, corners: PixelRectangle(radius: 24)).frame(maxWidth: 156)
                             #else
-                            screen(item, radius: 14).frame(maxWidth: 70)
+                            screen(item, corners: PixelRectangle(radius: 14)).frame(maxWidth: 70)
                             #endif
                             Text(item.title)
-                                .font(.subheadline.weight(selected ? .semibold : .regular))
-                                .foregroundStyle(selected ? Color.primary : Color.secondary)
+                                .font(.pixel(FBTokenTable.TypeScale.subhead))
+                                .foregroundStyle(selected ? PixelColor.onInk : PixelColor.dim)
                                 .multilineTextAlignment(.center)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         .frame(maxWidth: .infinity)
                         .padding(8)
                         .contentShape(Rectangle())
-                        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .strokeBorder(selected ? Color.primary : .clear, lineWidth: 2))
+                        .pixelFrame(.card, fill: selected ? PixelColor.action : PixelColor.surface,
+                                    line: selected ? PixelColor.action : PixelColor.line)
                     }
                     .buttonStyle(.plain)
                     .disabled(applying != nil)
@@ -77,14 +74,14 @@ struct FaceGallery: View {
         }
     }
 
-    private func screen(_ item: PixelFace, radius: CGFloat) -> some View {
+    private func screen(_ item: PixelFace, corners: PixelRectangle) -> some View {
         Color.black.aspectRatio(CGFloat(PixelFace.width) / CGFloat(PixelFace.height), contentMode: .fit)
             .overlay {
                 if let image = images[item] {
                     Image(decorative: image, scale: 1).interpolation(.none).resizable()
                 }
             }
-            .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .clipShape(corners)
     }
 
     private func renderFaces(_ date: Date) async {
@@ -118,43 +115,43 @@ struct FaceActions: View {
     let stop: () -> Void
     @State private var confirming = false
 
+    #if os(macOS)
+    private static let fullWidth = false
+    #else
+    private static let fullWidth = true
+    #endif
+
     var body: some View {
         Group {
             if applying {
                 VStack(spacing: 8) {
                     if let percent, percent > 0 {
-                        ProgressView(value: Double(percent), total: 100)
+                        PixelProgressBar(value: Double(percent) / 100)
                     }
-                    Text(title).font(.headline)
+                    Text(title)
+                        .font(.pixel(FBTokenTable.TypeScale.headline))
+                        .foregroundStyle(PixelColor.ink)
                     Text(status ?? String(localized: "Connecting…"))
-                        .font(.subheadline).multilineTextAlignment(.center)
+                        .font(.pixel(FBTokenTable.TypeScale.subhead))
+                        .foregroundStyle(PixelColor.body)
+                        .multilineTextAlignment(.center)
                     Button("Stop", action: stop)
-                    #if os(macOS)
-                        .buttonStyle(.macDestructive)
-                    #else
-                        .buttonStyle(FBSecondaryButtonStyle(fullWidth: true))
-                    #endif
+                        .buttonStyle(.pixel(.secondary, fullWidth: Self.fullWidth))
                 }
             } else {
                 if let status {
                     Text(status)
-                        .font(.subheadline)
+                        .font(.pixel(FBTokenTable.TypeScale.subhead))
+                        .foregroundStyle(PixelColor.body)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Button("Apply \(title)") { confirming = true }
-                    #if os(macOS)
-                    .buttonStyle(.macPrimary)
-                    #else
-                    .buttonStyle(FBPrimaryButtonStyle())
-                    #endif
+                    .buttonStyle(.pixel(.primary, fullWidth: Self.fullWidth))
                     .disabled(!canApply)
-                    .alert(String(localized: "Apply \(title) to the band?"), isPresented: $confirming) {
-                        Button("Apply") { if canApply { apply() } }
-                        Button("Cancel", role: .cancel) {}
-                    } message: {
-                        Text("Experimental. Freeband installs this face if needed and switches the clock. Keep the app open and the band close. No other face will be deleted.")
-                    }
+                    .pixelDialog(String(localized: "Apply \(title) to the band?"), isPresented: $confirming,
+                                 message: String(localized: "Experimental. Monoband installs this face if needed and switches the clock. Keep the app open and the band close. No other face will be deleted."),
+                                 actions: [PixelDialogAction(String(localized: "Apply")) { if canApply { apply() } }])
             }
         }
     }

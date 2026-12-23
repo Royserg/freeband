@@ -1,18 +1,18 @@
 import SwiftUI
 
 /// Context only while it is true, like Tesla's charging card: live heart rate, charging, the
-/// band vibrating, Bluetooth off. 56pt surface card: coloured glyph, figureS value, status
+/// band vibrating, Bluetooth off. 56pt card: pixel icon, figureS value, status
 /// text and one trailing text button. Insert it with `.transition(.fbFade)`.
 struct ContextCard: View {
     enum Kind: Sendable {
         case live, charging, finding, alert
 
-        var systemImage: String {
+        var symbol: PixelSymbol {
             switch self {
-            case .live: "heart.fill"
-            case .charging: "bolt.fill"
-            case .finding: "dot.radiowaves.left.and.right"
-            case .alert: "exclamationmark.triangle.fill"
+            case .live: .heart
+            case .charging: .zap
+            case .finding: .vibrate
+            case .alert: .triangleAlert
             }
         }
 
@@ -43,15 +43,14 @@ struct ContextCard: View {
     var actionTitle: String?
     var action: (() -> Void)?
 
-    @ScaledMetric(relativeTo: .body) private var glyph: CGFloat = 17
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    private var iconSize: CGFloat { dynamicTypeSize.isAccessibilitySize ? 24 : 16 }
 
     var body: some View {
         HStack(spacing: FBSpace.s) {
             HStack(spacing: 12) {
-                Image(systemName: kind.systemImage)
-                    .font(.system(size: glyph, weight: .regular))
+                PixelIcon(kind.symbol, size: iconSize)
                     .foregroundStyle(kind.color)
-                    .frame(width: glyph + 4)
                     .accessibilityHidden(true)
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .firstTextBaseline, spacing: FBSpace.xs) { valueText; statusText }

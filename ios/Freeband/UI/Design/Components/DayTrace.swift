@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The day in one picture, midnight to midnight: heart rate as a line, steps as bars under it
-/// and sleep as a band along the bottom, coloured by stage. Today's focal object after the
+/// The day in one picture, midnight to midnight: heart rate as a stepped line, steps as grey
+/// bars under it and sleep as a band along the bottom, filled by stage. Today's focal object after the
 /// scores: the scores say how the day stands, this shows what it was made of.
 /// Drawn flat on the canvas, without a card, so it reads as the page's own figure.
 struct DayTrace: View {
@@ -85,9 +85,9 @@ struct DayTrace: View {
                     if let low, let high {
                         key(.heart, String(localized: "\(Int(low))–\(Int(high)) bpm", comment: "Heart rate range in the day trace's key"))
                     }
-                    key(.activity, String(localized: "Steps"))
-                    if !sleep.isEmpty { key(.stageLight, String(localized: "Sleep")) }
-                    if !workouts.isEmpty { key(.activity.opacity(0.4), String(localized: "Workout")) }
+                    key(.steps, String(localized: "Steps"))
+                    if !sleep.isEmpty { key(.sleep, String(localized: "Sleep")) }
+                    if !workouts.isEmpty { key(.workout, String(localized: "Workout")) }
                 }
             }
             .accessibilityElement(children: .combine)
@@ -95,9 +95,33 @@ struct DayTrace: View {
         }
     }
 
-    private func key(_ color: Color, _ text: String) -> some View {
+    /// The key's marks repeat each series' shape, so none of them depends on its grey.
+    private enum Mark { case heart, steps, sleep, workout }
+
+    private static let stepsFill = PixelFill(color: .textSecondary)
+    private static let workoutFill = PixelFill(color: .hairlineStrong, dither: .quarter)
+
+    private func key(_ mark: Mark, _ text: String) -> some View {
         HStack(spacing: FBSpace.xxs) {
-            Rectangle().fill(color).frame(width: 8, height: 8)
+            Canvas { context, size in
+                switch mark {
+                case .heart:
+                    var line = Path()
+                    PixelMarks.addStairs(&line, through: [CGPoint(x: 0, y: 8), CGPoint(x: 4, y: 2), CGPoint(x: 10, y: 6)])
+                    context.fill(line, with: .color(.heart))
+                case .steps:
+                    for (i, height) in [CGFloat(6), 12, 8].enumerated() {
+                        context.fill(CGRect(x: CGFloat(i) * 4, y: size.height - height, width: 2, height: height),
+                                     with: Self.stepsFill)
+                    }
+                case .sleep:
+                    context.fill(CGRect(x: 0, y: 4, width: 6, height: 6), with: HypnogramStage.deep.fill)
+                    context.fill(CGRect(x: 6, y: 4, width: 6, height: 6), with: HypnogramStage.rem.fill)
+                case .workout:
+                    context.fill(CGRect(origin: .zero, size: size), with: Self.workoutFill)
+                }
+            }
+            .frame(width: 12, height: 12)
             Text(text)
         }
         .textStyle(.caption)
@@ -106,23 +130,26 @@ struct DayTrace: View {
 
     private func draw(_ context: inout GraphicsContext, _ size: CGSize, heart: [Reading]) {
         let width = size.width
-        func x(_ minute: Double) -> CGFloat { CGFloat(minute / 1440) * width }
+        let cell = PixelMarks.cell
+        func x(_ minute: Double) -> CGFloat { PixelMarks.snap(CGFloat(minute / 1440) * width) }
         let end = now.map { min(max(minute($0), 0), 1440) } ?? 1440
 
-        // Six-hour lines, and the floor the steps stand on.
+        // Six-hour dotted lines, and the floor the steps stand on.
         for hour in stride(from: 0, through: 24, by: 6) {
-            let lineX = min(x(Double(hour) * 60), width - FBStroke.hairline)
-            context.fill(Path(CGRect(x: lineX, y: 0, width: FBStroke.hairline, height: Self.stepsBottom)), with: .color(.hairline))
+            let lineX = min(x(Double(hour) * 60), PixelMarks.snap(width - cell))
+            for dotY in stride(from: 0, to: Self.stepsBottom, by: cell * 3) {
+                context.fill(Path(CGRect(x: lineX, y: dotY, width: cell, height: cell)), with: .color(.hairline))
+            }
         }
-        context.fill(Path(CGRect(x: 0, y: Self.stepsBottom, width: width, height: FBStroke.hairline)), with: .color(.hairlineStrong))
+        context.fill(Path(CGRect(x: 0, y: Self.stepsBottom, width: width, height: cell)), with: .color(.hairlineStrong))
 
-        // Workouts: a shaded stretch, so the peaks under it explain themselves.
+        // Workouts: a checkered stretch, so the peaks under it explain themselves.
         for workout in workouts {
             let from = max(minute(workout.lowerBound), 0)
             let to = min(minute(workout.upperBound), end)
             guard to > from else { continue }
-            let rect = CGRect(x: x(from), y: 0, width: max(x(to) - x(from), 2), height: Self.stepsBottom)
-            context.fill(Path(rect), with: .color(.activity.opacity(0.16)))
+            context.fill(CGRect(x: x(from), y: 0, width: max(x(to) - x(from), cell), height: Self.stepsBottom),
+                         with: Self.workoutFill)
         }
 
         // Steps: a bar per quarter hour, scaled to the day's busiest one.
@@ -130,60 +157,56 @@ struct DayTrace: View {
         if let top = bins.max(), top > 0 {
             let barWidth = width / CGFloat(bins.count)
             for (i, steps) in bins.enumerated() where steps > 0 {
-                let h = max(1, CGFloat(steps / top) * (Self.stepsBottom - Self.stepsTop))
+                let h = max(cell, PixelMarks.snap(CGFloat(steps / top) * (Self.stepsBottom - Self.stepsTop)))
                 let rect = CGRect(x: CGFloat(i) * barWidth + 0.5, y: Self.stepsBottom - h, width: max(barWidth - 1, 1), height: h)
-                context.fill(Path(rect), with: .color(.activity))
+                context.fill(rect, with: Self.stepsFill)
             }
         }
 
-        // Sleep: one band, each stretch in its stage's colour.
+        // Sleep: one band, each stretch in its stage's fill.
         for segment in sleep {
-            guard let color = Self.color(segment.stage) else { continue }
+            guard let stage = Self.stage(segment.stage) else { continue }
             let from = max(minute(segment.start), 0)
             let to = min(minute(segment.end), end)
             guard to > from else { continue }
-            let rect = CGRect(x: x(from), y: Self.sleepTop, width: max(x(to) - x(from), 1), height: Self.height - Self.sleepTop)
-            context.fill(Path(rect), with: .color(color))
+            context.fill(CGRect(x: x(from), y: Self.sleepTop, width: max(x(to) - x(from), cell),
+                                height: Self.height - Self.sleepTop),
+                         with: stage.fill)
         }
 
-        // Heart rate: joined where the band kept measuring, a dot where a reading stands alone.
+        // Heart rate: a stair where the band kept measuring, a block where a reading stands alone.
         if let low = heart.map(\.value).min(), let high = heart.map(\.value).max() {
             let span = max(high - low, 30)
             func y(_ value: Double) -> CGFloat { 4 + CGFloat(1 - (value - low) / span) * (Self.heartBottom - 4) }
             var line = Path()
-            var run = 0
-            for (i, reading) in heart.enumerated() {
-                let point = CGPoint(x: x(reading.minute), y: y(reading.value))
-                let joined = i > 0 && reading.minute - heart[i - 1].minute <= Double(Self.maxGapMinutes)
-                if joined {
-                    line.addLine(to: point)
-                    run += 1
-                } else {
-                    if i > 0, run == 0 { dot(&context, CGPoint(x: x(heart[i - 1].minute), y: y(heart[i - 1].value))) }
-                    line.move(to: point)
-                    run = 0
+            var run: [CGPoint] = []
+            var last = -Double.infinity
+            for reading in heart {
+                if reading.minute - last > Double(Self.maxGapMinutes) {
+                    PixelMarks.addStairs(&line, through: run)
+                    run = []
                 }
+                run.append(CGPoint(x: x(reading.minute), y: y(reading.value)))
+                last = reading.minute
             }
-            if let last = heart.last, run == 0 { dot(&context, CGPoint(x: x(last.minute), y: y(last.value))) }
-            context.stroke(line, with: .color(.heart), style: StrokeStyle(lineWidth: 1.25, lineCap: .round, lineJoin: .round))
+            PixelMarks.addStairs(&line, through: run)
+            context.fill(line, with: .color(.heart))
         }
 
-        // Now: the day so far ends here.
+        // Now: the day so far ends at a dashed rule.
         if now != nil, end < 1440 {
-            context.fill(Path(CGRect(x: x(end), y: 0, width: 1, height: Self.height)), with: .color(.textPrimary))
+            for dashY in stride(from: 0, to: Self.height, by: cell * 4) {
+                context.fill(Path(CGRect(x: x(end), y: dashY, width: cell, height: cell * 2)), with: .color(.textPrimary))
+            }
         }
     }
 
-    private func dot(_ context: inout GraphicsContext, _ at: CGPoint) {
-        context.fill(Path(ellipseIn: CGRect(x: at.x - 1.5, y: at.y - 1.5, width: 3, height: 3)), with: .color(.heart))
-    }
-
-    private static func color(_ stage: StageKind) -> Color? {
-        switch stage {
-        case .deep: .stageDeep
-        case .light: .stageLight
-        case .rem: .stageRem
-        case .awake: .stageAwake
+    private static func stage(_ kind: StageKind) -> HypnogramStage? {
+        switch kind {
+        case .deep: .deep
+        case .light: .light
+        case .rem: .rem
+        case .awake: .awake
         case .notSleep, .unknown: nil
         }
     }

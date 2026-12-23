@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-// Freeband v3 design tokens (docs/design-v3-spec.md section 2). Raw values live in
+// Design tokens, black and white pixel art (docs/design-v4-pixel.md). Raw values live in
 // design/tokens.json and reach Swift through Tokens.generated.swift; this file gives them
 // meaning. Colours resolve per trait collection: light, dark and Increase Contrast.
 
@@ -155,7 +155,7 @@ enum FBSpace {
     static let section = FBTokenTable.Space.section
 }
 
-/// Corner radii. No pills: full circles only for quick actions, the close button and status dots.
+/// Pixel corner radii (PixelRectangle steps of 2pt).
 enum FBRadius {
     /// Charts, bars, dividers.
     static let chart = FBTokenTable.Radius.chart

@@ -49,7 +49,7 @@ cd ios && xcodegen generate && xcodebuild -project Freeband.xcodeproj -scheme Fr
 # an unsigned Release .ipa for SideStore/AltStore (restores the string catalogs afterwards)
 cd ios && sh tools/build-ipa.sh
 
-# the Mac app: its five harnesses (macos/tests), then macos/build/Freeband.app. No band, no Bluetooth, no Keychain.
+# the Mac app: its five harnesses (macos/tests), then macos/build/Monoband.app. No band, no Bluetooth, no Keychain.
 sh macos/test.sh
 ```
 

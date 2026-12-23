@@ -7,6 +7,8 @@ struct InsightList: View {
     let insights: [Insight]
     let day: DayKey
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var body: some View {
         if !insights.isEmpty {
             VStack(alignment: .leading, spacing: FBSpace.xs) {
@@ -15,10 +17,9 @@ struct InsightList: View {
                     ForEach(Array(insights.prefix(3).enumerated()), id: \.offset) { _, insight in
                         NavigationLink(value: Route.trend(insight.metric, day: day.index)) {
                             Card {
-                                HStack(alignment: .firstTextBaseline, spacing: FBSpace.s) {
-                                    Image(systemName: insight.symbol)
+                                HStack(alignment: .top, spacing: FBSpace.s) {
+                                    PixelIcon(insight.symbol, size: dynamicTypeSize.isAccessibilitySize ? 32 : 24)
                                         .foregroundStyle(insight.color)
-                                        .accessibilityHidden(true)
                                     VStack(alignment: .leading, spacing: FBSpace.xxs) {
                                         Text(insight.title)
                                             .textStyle(.headline)
@@ -49,11 +50,11 @@ extension Insight {
         }
     }
 
-    var symbol: String {
+    var symbol: PixelSymbol {
         switch tone {
-        case .warning: "exclamationmark.triangle"
-        case .notice: "info.circle"
-        case .good: "checkmark.circle"
+        case .warning: .triangleAlert
+        case .notice: .info
+        case .good: .circleCheck
         }
     }
 

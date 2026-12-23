@@ -37,22 +37,22 @@ struct BandOptionsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: FBSpace.l) {
                 group(String(localized: "Connection")) {
-                    ListRow(title: String(localized: "Stay connected"), subtitle: stayConnectedSubtitle, systemImage: "link",
+                    ListRow(title: String(localized: "Stay connected"), subtitle: stayConnectedSubtitle, icon: .link,
                             accessory: .toggle(Binding(get: { stayConnected }, set: { model.setStayConnected($0) })),
                             showsDivider: false)
                 }
                 group(String(localized: "Records")) {
                     ListRow(title: String(localized: "Clear the band after sync"),
-                            subtitle: String(localized: "The band deletes records Freeband has stored. Mi Fitness won't get them."),
-                            systemImage: "tray.and.arrow.down", accessory: .toggle($clearBand))
+                            subtitle: String(localized: "The band deletes records Monoband has stored. Mi Fitness won't get them."),
+                            icon: .download, accessory: .toggle($clearBand))
                     ListRow(title: String(localized: "Show sleep on the band"),
-                            subtitle: String(localized: "Experimental. After a night is synced, Freeband sends its summary to the band, as Mi Fitness does to fill the band's own sleep screen. Not tried on a band yet."),
-                            systemImage: "moon", accessory: .toggle($sleepToBand), showsDivider: false)
+                            subtitle: String(localized: "Experimental. After a night is synced, Monoband sends its summary to the band, as Mi Fitness does to fill the band's own sleep screen. Not tried on a band yet."),
+                            icon: .moon, accessory: .toggle($sleepToBand), showsDivider: false)
                 }
                 group(String(localized: "Phone")) {
                     ListRow(title: String(localized: "Share location with the band"),
-                            subtitle: String(localized: "The band asks where this phone is at every sync. Freeband answers only while this is on."),
-                            systemImage: "location",
+                            subtitle: String(localized: "The band asks where this phone is at every sync. Monoband answers only while this is on."),
+                            icon: .mapPin,
                             accessory: .toggle(Binding(get: { shareLocation }, set: { model.setShareLocation($0) })),
                             showsDivider: false)
                 }
@@ -61,8 +61,7 @@ struct BandOptionsView: View {
             .padding(.bottom, FBSpace.xl)
         }
         .fbScreen()
-        .navigationTitle(String(localized: "Connection and data"))
-        .navigationBarTitleDisplayMode(.inline)
+        .pixelNavigationBar(String(localized: "Connection and data"))
     }
 
     private func group(_ title: String, @ViewBuilder rows: () -> some View) -> some View {

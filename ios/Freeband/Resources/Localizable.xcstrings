@@ -275,12 +275,12 @@
         }
       }
     },
-    "%lld keys found; Freeband picks the one that works": {
+    "%lld keys found; Monoband picks the one that works": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld anahtar bulundu; çalışanı Freeband seçer"
+            "value": "%lld anahtar bulundu; çalışanı Monoband seçer"
           }
         }
       }
@@ -651,22 +651,22 @@
         }
       }
     },
-    "After every sync Freeband sends that sync's data to these addresses as JSON. Requests are signed; check them with the secret on the receiving side.": {
+    "After every sync Monoband sends that sync's data to these addresses as JSON. Requests are signed; check them with the secret on the receiving side.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Freeband her senkrondan sonra o senkronda okunan veriyi bu adreslere JSON olarak gönderir. İstekler imzalıdır; alıcı tarafta gizli anahtarla doğrulayabilirsin."
+            "value": "Monoband her senkrondan sonra o senkronda okunan veriyi bu adreslere JSON olarak gönderir. İstekler imzalıdır; alıcı tarafta gizli anahtarla doğrulayabilirsin."
           }
         }
       }
     },
-    "After every sync your data also goes to %@. Open your panel in a browser; your API key is in Band › Freeband settings › Web access.": {
+    "After every sync your data also goes to %@. Open your panel in a browser; your API key is in Band › Monoband settings › Web access.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Verilerin her senkrondan sonra %@ adresine de gider. Panelini tarayıcıda açabilirsin; API anahtarın Bant › Freeband ayarları › Web erişimi'nde."
+            "value": "Verilerin her senkrondan sonra %@ adresine de gider. Panelini tarayıcıda açabilirsin; API anahtarın Bant › Monoband ayarları › Web erişimi'nde."
           }
         }
       }
@@ -1103,12 +1103,12 @@
         }
       }
     },
-    "Close Mi Fitness first. Freeband connects to the band for a moment and then lets go.": {
+    "Close Mi Fitness first. Monoband connects to the band for a moment and then lets go.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Önce Mi Fitness'ı kapat. Freeband banda kısa bir süre bağlanır, sonra bırakır."
+            "value": "Önce Mi Fitness'ı kapat. Monoband banda kısa bir süre bağlanır, sonra bırakır."
           }
         }
       }
@@ -1417,12 +1417,12 @@
         }
       }
     },
-    "Don't reset the band or remove it from Mi Fitness. Its key would change and Freeband couldn't connect.": {
+    "Don't reset the band or remove it from Mi Fitness. Its key would change and Monoband couldn't connect.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bandı sıfırlama ve Mi Fitness'tan kaldırma. Anahtarı değişir ve Freeband bağlanamaz."
+            "value": "Bandı sıfırlama ve Mi Fitness'tan kaldırma. Anahtarı değişir ve Monoband bağlanamaz."
           }
         }
       }
@@ -1648,62 +1648,62 @@
         }
       }
     },
-    "Freeband can't use Bluetooth. Allow it in Settings › Freeband.": {
+    "Monoband can't use Bluetooth. Allow it in Settings › Monoband.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Freeband Bluetooth'u kullanamıyor. Ayarlar › Freeband'den izin ver."
+            "value": "Monoband Bluetooth'u kullanamıyor. Ayarlar › Monoband'den izin ver."
           }
         }
       }
     },
-    "Freeband follows the language you choose for it in iOS Settings.": {
+    "Monoband follows the language you choose for it in iOS Settings.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Freeband, iOS Ayarları'nda kendisi için seçtiğin dili kullanır."
+            "value": "Monoband, iOS Ayarları'nda kendisi için seçtiğin dili kullanır."
           }
         }
       }
     },
-    "Freeband is an independent project, not affiliated with Xiaomi. Xiaomi, Mi Band and Mi Fitness are trademarks of Xiaomi Inc.": {
+    "Monoband is an independent project, not affiliated with Xiaomi. Xiaomi, Mi Band and Mi Fitness are trademarks of Xiaomi Inc.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Freeband bağımsız bir projedir ve Xiaomi ile bağlantılı değildir. Xiaomi, Mi Band ve Mi Fitness, Xiaomi Inc.'in markalarıdır."
+            "value": "Monoband bağımsız bir projedir ve Xiaomi ile bağlantılı değildir. Xiaomi, Mi Band ve Mi Fitness, Xiaomi Inc.'in markalarıdır."
           }
         }
       }
     },
-    "Freeband settings": {
+    "Monoband settings": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Freeband ayarları"
+            "value": "Monoband ayarları"
           }
         }
       }
     },
-    "Freeband talks to your Xiaomi band or watch directly. No account: your data stays on this phone and only leaves it if you turn that on.": {
+    "Monoband talks to your Xiaomi band or watch directly. No account: your data stays on this phone and only leaves it if you turn that on.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Freeband, Xiaomi bilekliğinle ya da saatinle doğrudan konuşur. Hesap gerekmez: verilerin bu telefonda kalır ve sen açmadıkça hiçbir yere gitmez."
+            "value": "Monoband, Xiaomi bilekliğinle ya da saatinle doğrudan konuşur. Hesap gerekmez: verilerin bu telefonda kalır ve sen açmadıkça hiçbir yere gitmez."
           }
         }
       }
     },
-    "Freeband v3": {
+    "Monoband v3": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Freeband v3"
+            "value": "Monoband v3"
           }
         }
       }
@@ -2130,12 +2130,12 @@
         }
       }
     },
-    "Keep Mi Fitness. Freeband reads the band's key from it, and the band still needs it for updates now and then.": {
+    "Keep Mi Fitness. Monoband reads the band's key from it, and the band still needs it for updates now and then.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mi Fitness'ı silme. Freeband bandın anahtarını ondan okur; bant da güncellemeler için arada bir ona ihtiyaç duyar."
+            "value": "Mi Fitness'ı silme. Monoband bandın anahtarını ondan okur; bant da güncellemeler için arada bir ona ihtiyaç duyar."
           }
         }
       }
@@ -3208,12 +3208,12 @@
         }
       }
     },
-    "Removing only deletes the band from Freeband. Its pairing in Mi Fitness stays.": {
+    "Removing only deletes the band from Monoband. Its pairing in Mi Fitness stays.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kaldırmak bandı yalnızca Freeband'den siler. Mi Fitness'taki eşleşmesi kalır."
+            "value": "Kaldırmak bandı yalnızca Monoband'den siler. Mi Fitness'taki eşleşmesi kalır."
           }
         }
       }
@@ -3539,12 +3539,12 @@
         }
       }
     },
-    "Shortcuts open Freeband for a moment: the band only talks to the app while it runs.": {
+    "Shortcuts open Monoband for a moment: the band only talks to the app while it runs.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kestirmeler Freeband'i kısa bir süre açar: bant yalnızca uygulama çalışırken onunla konuşur."
+            "value": "Kestirmeler Monoband'i kısa bir süre açar: bant yalnızca uygulama çalışırken onunla konuşur."
           }
         }
       }
@@ -3569,12 +3569,12 @@
         }
       }
     },
-    "Shows a notification from Freeband on the band.": {
+    "Shows a notification from Monoband on the band.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bantta Freeband'den bir bildirim gösterir."
+            "value": "Bantta Monoband'den bir bildirim gösterir."
           }
         }
       }
@@ -4027,12 +4027,12 @@
         }
       }
     },
-    "The band only talks to an app that knows its key. Mi Fitness keeps it in its folder on this phone; Freeband reads it from there and stores it only in this phone's keychain.": {
+    "The band only talks to an app that knows its key. Mi Fitness keeps it in its folder on this phone; Monoband reads it from there and stores it only in this phone's keychain.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bant yalnızca anahtarını bilen uygulamayla konuşur. Mi Fitness bu anahtarı telefondaki klasöründe tutar; Freeband onu oradan okur ve yalnızca bu telefonun anahtar zincirinde saklar."
+            "value": "Bant yalnızca anahtarını bilen uygulamayla konuşur. Mi Fitness bu anahtarı telefondaki klasöründe tutar; Monoband onu oradan okur ve yalnızca bu telefonun anahtar zincirinde saklar."
           }
         }
       }
@@ -4197,22 +4197,22 @@
         }
       }
     },
-    "There's no band in Freeband yet.": {
+    "There's no band in Monoband yet.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Freeband'de henüz bant yok."
+            "value": "Monoband'de henüz bant yok."
           }
         }
       }
     },
-    "This band doesn't offer the Bluetooth channel Freeband uses.": {
+    "This band doesn't offer the Bluetooth channel Monoband uses.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bu bant, Freeband'in kullandığı Bluetooth kanalını sunmuyor."
+            "value": "Bu bant, Monoband'in kullandığı Bluetooth kanalını sunmuyor."
           }
         }
       }
@@ -4247,12 +4247,12 @@
         }
       }
     },
-    "This isn't Freeband's default server. Your health data will go there; join only if the invite came from someone you trust.": {
+    "This isn't Monoband's default server. Your health data will go there; join only if the invite came from someone you trust.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bu, Freeband'in varsayılan sunucusu değil. Sağlık verin oraya gidecek; yalnızca davet güvendiğin birinden geldiyse katıl."
+            "value": "Bu, Monoband'in varsayılan sunucusu değil. Sağlık verin oraya gidecek; yalnızca davet güvendiğin birinden geldiyse katıl."
           }
         }
       }
@@ -4478,12 +4478,12 @@
         }
       }
     },
-    "Web access is already on (%@). To switch servers, turn it off first in Band › Freeband settings › Web access.": {
+    "Web access is already on (%@). To switch servers, turn it off first in Band › Monoband settings › Web access.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Web erişimin zaten açık (%@). Başka bir sunucuya geçmek için önce Bant › Freeband ayarları › Web erişimi'nden kapat."
+            "value": "Web erişimin zaten açık (%@). Başka bir sunucuya geçmek için önce Bant › Monoband ayarları › Web erişimi'nden kapat."
           }
         }
       }
@@ -4548,12 +4548,12 @@
         }
       }
     },
-    "When you join, Freeband also sends your data to this server. You can see your panel in a browser and reach your data through the API. Turn it off any time to delete your data there.": {
+    "When you join, Monoband also sends your data to this server. You can see your panel in a browser and reach your data through the API. Turn it off any time to delete your data there.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Katılınca Freeband verilerini bu sunucuya da gönderir. Panelini tarayıcıdan görebilir, verine API ile ulaşabilirsin. İstediğin an kapatıp oradaki verini silebilirsin."
+            "value": "Katılınca Monoband verilerini bu sunucuya da gönderir. Panelini tarayıcıdan görebilir, verine API ile ulaşabilirsin. İstediğin an kapatıp oradaki verini silebilirsin."
           }
         }
       }
@@ -4578,12 +4578,12 @@
         }
       }
     },
-    "With web access on, Freeband also sends your data to the server below after every sync. You can open your panel in a browser, reach your data through the API and set up server-side webhooks. Turning it off deletes everything on the server.": {
+    "With web access on, Monoband also sends your data to the server below after every sync. You can open your panel in a browser, reach your data through the API and set up server-side webhooks. Turning it off deletes everything on the server.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Web erişimi açıkken Freeband her senkrondan sonra verilerini aşağıdaki sunucuya da gönderir. Panelini tarayıcıdan açabilir, verine API ile ulaşabilir, sunucu tarafında webhook kurabilirsin. Kapatınca sunucudaki her şey silinir."
+            "value": "Web erişimi açıkken Monoband her senkrondan sonra verilerini aşağıdaki sunucuya da gönderir. Panelini tarayıcıdan açabilir, verine API ile ulaşabilir, sunucu tarafında webhook kurabilirsin. Kapatınca sunucudaki her şey silinir."
           }
         }
       }
@@ -5178,32 +5178,32 @@
         }
       }
     },
-    "“Find my band with Freeband”": {
+    "“Find my band with Monoband”": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "“Freeband ile bandımı bul”"
+            "value": "“Monoband ile bandımı bul”"
           }
         }
       }
     },
-    "“Send a message to my band with Freeband”": {
+    "“Send a message to my band with Monoband”": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "“Freeband ile bandıma mesaj gönder”"
+            "value": "“Monoband ile bandıma mesaj gönder”"
           }
         }
       }
     },
-    "“Sync my band with Freeband”": {
+    "“Sync my band with Monoband”": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "“Freeband ile bandımı senkronize et”"
+            "value": "“Monoband ile bandımı senkronize et”"
           }
         }
       }
@@ -5558,12 +5558,12 @@
         }
       }
     },
-    "The band deletes records Freeband has stored. Mi Fitness won't get them.": {
+    "The band deletes records Monoband has stored. Mi Fitness won't get them.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bant, Freeband'in sakladığı kayıtları siler. Mi Fitness onları alamaz."
+            "value": "Bant, Monoband'in sakladığı kayıtları siler. Mi Fitness onları alamaz."
           }
         }
       }
@@ -5618,12 +5618,12 @@
         }
       }
     },
-    "The band asks where this phone is at every sync. Freeband answers only while this is on.": {
+    "The band asks where this phone is at every sync. Monoband answers only while this is on.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bant her senkronda bu telefonun konumunu soruyor. Freeband yalnız bu açıkken cevap verir."
+            "value": "Bant her senkronda bu telefonun konumunu soruyor. Monoband yalnız bu açıkken cevap verir."
           }
         }
       }
@@ -5688,12 +5688,12 @@
         }
       }
     },
-    "After a night is synced, Freeband writes its summary to the band, so the band's own sleep screen fills in.": {
+    "After a night is synced, Monoband writes its summary to the band, so the band's own sleep screen fills in.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bir gece senkronlanınca Freeband özetini banda yazar; bandın kendi uyku ekranı böylece dolar."
+            "value": "Bir gece senkronlanınca Monoband özetini banda yazar; bandın kendi uyku ekranı böylece dolar."
           }
         }
       }
@@ -5728,12 +5728,12 @@
         }
       }
     },
-    "Freeband sends the first step of pairing and stops. The answer shows in the log. On a band that is already paired this has not been tried: it should only be refused, but the band may show a pairing screen.": {
+    "Monoband sends the first step of pairing and stops. The answer shows in the log. On a band that is already paired this has not been tried: it should only be refused, but the band may show a pairing screen.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Freeband eşleşmenin ilk adımını gönderir ve durur. Cevap günlükte görünür. Zaten eşli bir bantta bu denenmedi: yalnızca reddedilmesi beklenir, ama bant bir eşleşme ekranı gösterebilir."
+            "value": "Monoband eşleşmenin ilk adımını gönderir ve durur. Cevap günlükte görünür. Zaten eşli bir bantta bu denenmedi: yalnızca reddedilmesi beklenir, ama bant bir eşleşme ekranı gösterebilir."
           }
         }
       }
@@ -6068,12 +6068,12 @@
         }
       }
     },
-    "Experimental. After a night is synced, Freeband sends its summary to the band, as Mi Fitness does to fill the band's own sleep screen. Not tried on a band yet.": {
+    "Experimental. After a night is synced, Monoband sends its summary to the band, as Mi Fitness does to fill the band's own sleep screen. Not tried on a band yet.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deneysel. Bir gece senkronlanınca Freeband özetini banda gönderir; Mi Fitness bandın uyku ekranını böyle dolduruyor. Bantta henüz denenmedi."
+            "value": "Deneysel. Bir gece senkronlanınca Monoband özetini banda gönderir; Mi Fitness bandın uyku ekranını böyle dolduruyor. Bantta henüz denenmedi."
           }
         }
       }
@@ -6098,12 +6098,12 @@
         }
       }
     },
-    "Strain is worked out from your maximum heart rate, which depends on your age. Until you add it, Freeband assumes one.": {
+    "Strain is worked out from your maximum heart rate, which depends on your age. Until you add it, Monoband assumes one.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Yük, yaşına bağlı olan en yüksek nabzından hesaplanır. Sen ekleyene kadar Freeband bir yaş varsayar."
+            "value": "Yük, yaşına bağlı olan en yüksek nabzından hesaplanır. Sen ekleyene kadar Monoband bir yaş varsayar."
           }
         }
       }
@@ -7099,12 +7099,12 @@
         }
       }
     },
-    "Select your band. If it hides its address, Freeband checks it during setup.": {
+    "Select your band. If it hides its address, Monoband checks it during setup.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bilekliğini seç. Adresini gizliyorsa Freeband kurulum sırasında kontrol eder."
+            "value": "Bilekliğini seç. Adresini gizliyorsa Monoband kurulum sırasında kontrol eder."
           }
         }
       }
@@ -7189,22 +7189,22 @@
         }
       }
     },
-    "Sign in with the same account and region you used to pair. Freeband reads your Xiaomi device list without changing the pairing. The band may still refuse a second device.": {
+    "Sign in with the same account and region you used to pair. Monoband reads your Xiaomi device list without changing the pairing. The band may still refuse a second device.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Eşleştirmede kullandığın hesap ve bölgeyle giriş yap. Freeband, eşleştirmeyi değiştirmeden Xiaomi cihaz listeni okur. Bileklik ikinci bir cihazı reddedebilir."
+            "value": "Eşleştirmede kullandığın hesap ve bölgeyle giriş yap. Monoband, eşleştirmeyi değiştirmeden Xiaomi cihaz listeni okur. Bileklik ikinci bir cihazı reddedebilir."
           }
         }
       }
     },
-    "Xiaomi receives the band’s Bluetooth address, serial number, model and device ID to register it. Freeband then reads your device list.": {
+    "Xiaomi receives the band’s Bluetooth address, serial number, model and device ID to register it. Monoband then reads your device list.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kayıt için Xiaomi’ye bilekliğin Bluetooth adresi, seri numarası, modeli ve cihaz kimliği gönderilir. Freeband ardından cihaz listeni okur."
+            "value": "Kayıt için Xiaomi’ye bilekliğin Bluetooth adresi, seri numarası, modeli ve cihaz kimliği gönderilir. Monoband ardından cihaz listeni okur."
           }
         }
       }
@@ -7219,12 +7219,12 @@
         }
       }
     },
-    "Only the band key is kept in Keychain. Freeband does not send health history to Xiaomi.": {
+    "Only the band key is kept in Keychain. Monoband does not send health history to Xiaomi.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Anahtar Zinciri’nde yalnızca bileklik anahtarı tutulur. Freeband sağlık geçmişini Xiaomi’ye göndermez."
+            "value": "Anahtar Zinciri’nde yalnızca bileklik anahtarı tutulur. Monoband sağlık geçmişini Xiaomi’ye göndermez."
           }
         }
       }
@@ -7609,12 +7609,12 @@
         }
       }
     },
-    "This watch face file can't be used (%@). Update Freeband and try again.": {
+    "This watch face file can't be used (%@). Update Monoband and try again.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bu kadran dosyası kullanılamıyor (%@). Freeband'i güncelleyip tekrar dene."
+            "value": "Bu kadran dosyası kullanılamıyor (%@). Monoband'i güncelleyip tekrar dene."
           }
         }
       }
@@ -7719,22 +7719,22 @@
         }
       }
     },
-    "The band kept part of an earlier transfer, and Freeband can't continue one. Restart the band and try again.": {
+    "The band kept part of an earlier transfer, and Monoband can't continue one. Restart the band and try again.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bant önceki bir aktarımın bir kısmını tutuyor ve Freeband yarım aktarımı sürdüremiyor. Bandı yeniden başlatıp tekrar dene."
+            "value": "Bant önceki bir aktarımın bir kısmını tutuyor ve Monoband yarım aktarımı sürdüremiyor. Bandı yeniden başlatıp tekrar dene."
           }
         }
       }
     },
-    "The band asked for a transfer mode Freeband doesn't have.": {
+    "The band asked for a transfer mode Monoband doesn't have.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bant, Freeband'de olmayan bir aktarım kipi istedi."
+            "value": "Bant, Monoband'de olmayan bir aktarım kipi istedi."
           }
         }
       }
@@ -7999,12 +7999,12 @@
         }
       }
     },
-    "Experimental. Freeband installs this face if needed and switches the clock. Keep the app open and the band close. No other face will be deleted.": {
+    "Experimental. Monoband installs this face if needed and switches the clock. Keep the app open and the band close. No other face will be deleted.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deneysel. Freeband gerekirse bu kadranı yükler ve etkinleştirir. Uygulamayı açık, bilekliği yakında tut. Başka kadran silinmez."
+            "value": "Deneysel. Monoband gerekirse bu kadranı yükler ve etkinleştirir. Uygulamayı açık, bilekliği yakında tut. Başka kadran silinmez."
           }
         }
       }
@@ -8064,7 +8064,7 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kopyayı düzen"
+            "value": "Kopyayı düzenle"
           }
         }
       }
@@ -9015,6 +9015,126 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bileklik uygulama isteğini reddetti."
+          }
+        }
+      }
+    },
+    "Loading": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yükleniyor"
+          }
+        }
+      }
+    },
+    "Back": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geri"
+          }
+        }
+      }
+    },
+    "Reset": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sıfırla"
+          }
+        }
+      }
+    },
+    "Need": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "İhtiyaç"
+          }
+        }
+      }
+    },
+    "Hours": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saat"
+          }
+        }
+      }
+    },
+    "Mean bed": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ortalama yatış"
+          }
+        }
+      }
+    },
+    "Mean wake": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ortalama kalkış"
+          }
+        }
+      }
+    },
+    "Bed": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yatış"
+          }
+        }
+      }
+    },
+    "Wake": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kalkış"
+          }
+        }
+      }
+    },
+    "Minutes": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dakika"
+          }
+        }
+      }
+    },
+    "Night": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gece"
+          }
+        }
+      }
+    },
+    "ms": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ms"
           }
         }
       }

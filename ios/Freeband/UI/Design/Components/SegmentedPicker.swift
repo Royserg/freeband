@@ -1,9 +1,7 @@
 import SwiftUI
 
-/// Tesla-style segments: surface track (r4), selected segment on raised with primary text,
-/// others in secondary text. 36pt visual inside a 44pt hit area; changes are colour only.
-/// VoiceOver sees a standard segmented `Picker`. When the labels do not fit (large text) it
-/// becomes a `Menu`.
+/// Pixel segments, the selected one inverted. VoiceOver sees a standard segmented `Picker`.
+/// When the labels do not fit (large text) it becomes a pixel list.
 struct SegmentedPicker<Value: Hashable>: View {
     let title: String
     @Binding var selection: Value
@@ -26,80 +24,33 @@ struct SegmentedPicker<Value: Hashable>: View {
     var body: some View {
         Group {
             if dynamicTypeSize.isAccessibilitySize {
-                menu
+                list
             } else {
                 ViewThatFits(in: .horizontal) {
                     segments
-                    menu
+                    list
                 }
             }
         }
     }
 
     private var segments: some View {
-        HStack(spacing: 0) {
-            ForEach(options, id: \.self) { option in
-                let selected = option == selection
-                Button {
-                    selection = option
-                } label: {
-                    Text(label(option))
-                        .textStyle(.button)
-                        .lineLimit(1)
-                        .fixedSize()
-                        .foregroundStyle(selected ? Color.textPrimary : Color.textSecondary)
-                        .padding(.horizontal, fillsWidth ? 12 : 10)
-                        .frame(maxWidth: fillsWidth ? .infinity : nil, minHeight: FBSize.segment)
-                        .background(selected ? Color.raised : Color.clear,
-                                    in: RoundedRectangle(cornerRadius: FBRadius.control - 1))
-                        .padding(2)
-                        .frame(minHeight: FBSize.minTarget)
-                        .contentShape(Rectangle())
+        PixelSegmented(title: title, selection: $selection, options: options, fillsWidth: fillsWidth, label: label)
+            .fbStateAnimation(selection)
+            .sensoryFeedback(.selection, trigger: selection)
+            .accessibilityRepresentation {
+                Picker(title, selection: $selection) {
+                    ForEach(options, id: \.self) { Text(label($0)).tag($0) }
                 }
-                .buttonStyle(.plain)
+                .pickerStyle(.segmented)
             }
-        }
-        .padding(.horizontal, 2)
-        .background(
-            RoundedRectangle(cornerRadius: FBRadius.control)
-                .fill(.surface)
-                .frame(height: FBSize.segment + 4)
-        )
-        .fbStateAnimation(selection)
-        .sensoryFeedback(.selection, trigger: selection)
-        .accessibilityRepresentation {
-            Picker(title, selection: $selection) {
-                ForEach(options, id: \.self) { Text(label($0)).tag($0) }
-            }
-            .pickerStyle(.segmented)
-        }
     }
 
-    private var menu: some View {
-        Menu {
-            Picker(title, selection: $selection) {
-                ForEach(options, id: \.self) { Text(label($0)).tag($0) }
-            }
-        } label: {
-            HStack(spacing: FBSpace.xs) {
-                Text(title)
-                    .textStyle(.body)
-                    .foregroundStyle(.textSecondary)
-                Spacer(minLength: FBSpace.xs)
-                Text(label(selection))
-                    .textStyle(.button)
-                    .foregroundStyle(.textPrimary)
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.textSecondary)
-            }
+    private var list: some View {
+        PixelSelect(title: title, selection: $selection, options: options, label: label)
             .padding(.horizontal, FBSpace.s)
-            .padding(.vertical, FBSpace.xs)
-            .frame(maxWidth: .infinity, minHeight: FBSize.minTarget)
-            .background(.surface, in: RoundedRectangle(cornerRadius: FBRadius.control))
-        }
-        .accessibilityLabel(title)
-        .accessibilityValue(label(selection))
+            .pixelFrame(.control)
+            .sensoryFeedback(.selection, trigger: selection)
     }
 }
 

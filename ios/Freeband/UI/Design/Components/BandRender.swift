@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The band as Tesla draws the car: a flat vector object, no gradients, no shadows. A pill
+/// The band as pixel art: flat greys, stair-stepped corners, no gradients, no shadows. A pill
 /// body with strap stubs (Band 10, Band 8); the 10 Pro has a lighter metal frame; the Redmi
 /// Watch 5 Active is a rounded rectangle; the Watch S1 Active is round, with a wide bezel and two
 /// buttons on the right. A live overlay on the screen shows the time, battery (with a bolt
@@ -51,13 +51,13 @@ struct BandRender: View {
     private var w: CGFloat { height / (bodyAspect + 2 * stub) }
     private var bodyHeight: CGFloat { w * bodyAspect }
     private var stubLength: CGFloat { w * stub }
-    /// Corner radius of a part inset by `inset`: a capsule on the bands, a circle on the round
-    /// watch (its body is square), rounded corners on the square watch.
-    private func radius(_ inset: CGFloat) -> CGFloat {
-        isSquareWatch ? max(w * 0.22 - inset, 0) : (w - 2 * inset) / 2
+    /// The side of one pixel of the drawing; it grows with the render.
+    private var cell: CGFloat { max(2, (w / 24).rounded()) }
+    /// A part inset by `inset`: a pill on the bands, a circle on the round watch (its body is
+    /// square), rounded corners on the square watch.
+    private func outline(_ inset: CGFloat) -> PixelRectangle {
+        PixelRectangle(radius: isSquareWatch ? max(w * 0.22 - inset, 0) : (w - 2 * inset) / 2, pixel: cell)
     }
-    /// Circular corners at half the width make the bands' capsule; the watch's corners are continuous.
-    private var cornerStyle: RoundedCornerStyle { isSquareWatch ? .continuous : .circular }
     /// Frame ring around the glass: thicker, metal, on the Pro; a wide bezel on the round watch.
     private var frame: CGFloat { w * (model == .band10Pro ? 0.085 : isRoundWatch ? 0.1 : 0.06) }
 
@@ -65,18 +65,18 @@ struct BandRender: View {
         ZStack(alignment: .top) {
             straps
             if isRoundWatch { buttons }
-            RoundedRectangle(cornerRadius: radius(0), style: cornerStyle)
-                .fill(Color(uiColor: model == .band10Pro ? FBUIColor.bandFramePro : FBUIColor.bandBody))
+            Color.clear
                 .frame(width: w, height: bodyHeight)
+                .pixelFrame(outline(0), fill: Color(uiColor: model == .band10Pro ? FBUIColor.bandFramePro : FBUIColor.bandBody))
                 .offset(y: stubLength)
             if model == .band10Pro {
                 // A dark lip between the metal and the glass, so the frame reads as a separate part.
-                Capsule()
+                outline(frame)
                     .fill(Color(uiColor: FBUIColor.bandBody))
                     .frame(width: w - 2 * frame, height: bodyHeight - 2 * frame)
                     .offset(y: stubLength + frame)
             }
-            RoundedRectangle(cornerRadius: radius(frame + lip), style: cornerStyle)
+            outline(frame + lip)
                 .fill(Color(uiColor: FBUIColor.bandScreen))
                 .frame(width: w - 2 * frame - lip * 2, height: bodyHeight - 2 * frame - lip * 2)
                 .offset(y: stubLength + frame + lip)
@@ -97,15 +97,14 @@ struct BandRender: View {
     /// The round watch's two buttons, at about 2 and 4 o'clock, standing out of the case's edge.
     private var buttons: some View {
         let length = w * 0.12
-        let thickness = w * 0.07
-        let reach = w / 2 + thickness * 0.15
+        let thickness = w * 0.1
+        let reach = w * 0.47
         return ZStack {
             ForEach([-28.0, 28.0], id: \.self) { degrees in
                 let angle = Angle.degrees(degrees)
-                Capsule()
+                PixelRectangle.tiny
                     .fill(Color(uiColor: FBUIColor.bandBody))
                     .frame(width: thickness, height: length)
-                    .rotationEffect(angle)
                     .offset(x: reach * cos(angle.radians), y: reach * sin(angle.radians))
             }
         }
@@ -114,18 +113,15 @@ struct BandRender: View {
     }
 
     private var straps: some View {
-        let strap = Color(uiColor: FBUIColor.bandStrap)
         let width = w * (isSquareWatch ? 0.6 : isRoundWatch ? 0.47 : 0.8)
         let overlap = w * 0.5
-        let radius = w * 0.16
+        // The body covers each strap's inner end, so only the outer corners show.
+        let strap = Color.clear
+            .frame(width: width, height: stubLength + overlap)
+            .pixelFrame(PixelRectangle(radius: w * 0.16, pixel: cell), fill: Color(uiColor: FBUIColor.bandStrap))
         return ZStack(alignment: .top) {
-            UnevenRoundedRectangle(topLeadingRadius: radius, topTrailingRadius: radius)
-                .fill(strap)
-                .frame(width: width, height: stubLength + overlap)
-            UnevenRoundedRectangle(bottomLeadingRadius: radius, bottomTrailingRadius: radius)
-                .fill(strap)
-                .frame(width: width, height: stubLength + overlap)
-                .offset(y: height - stubLength - overlap)
+            strap
+            strap.offset(y: height - stubLength - overlap)
         }
     }
 
@@ -140,8 +136,7 @@ struct BandRender: View {
         return VStack(spacing: 0) {
             if let battery = state.battery {
                 HStack(spacing: s * 0.03) {
-                    Image(systemName: state.charging ? "bolt.fill" : batterySymbol(battery))
-                        .font(.system(size: s * 0.11, weight: .medium))
+                    PixelIcon(state.charging ? .zap : batterySymbol(battery), size: s * 0.12)
                         .foregroundStyle(state.charging ? Color(hex: FBTokenTable.Colors.good.dark) : dim)
                     Text(verbatim: battery.percentText(locale: locale))
                         .font(FBTextStyle.figureS.fixedFont(size: s * 0.13))
@@ -164,8 +159,7 @@ struct BandRender: View {
             Group {
                 if let bpm = state.heartRate, state.worn {
                     HStack(spacing: s * 0.04) {
-                        Image(systemName: "heart.fill")
-                            .font(.system(size: s * 0.12))
+                        PixelIcon(.heart, size: s * 0.12)
                             .foregroundStyle(Color(hex: FBTokenTable.Colors.heart.dark))
                         Text("\(bpm)")
                             .font(FBTextStyle.figureS.fixedFont(size: s * 0.17))
@@ -186,13 +180,12 @@ struct BandRender: View {
         .minimumScaleFactor(0.5)
     }
 
-    private func batterySymbol(_ battery: Int) -> String {
+    private func batterySymbol(_ battery: Int) -> PixelSymbol {
         switch battery {
-        case ..<13: "battery.0percent"
-        case ..<38: "battery.25percent"
-        case ..<63: "battery.50percent"
-        case ..<88: "battery.75percent"
-        default: "battery.100percent"
+        case ..<13: .battery
+        case ..<38: .batteryLow
+        case ..<88: .batteryMedium
+        default: .batteryFull
         }
     }
 
@@ -213,13 +206,12 @@ struct BandRender: View {
 struct BandSilhouette: Shape {
     func path(in rect: CGRect) -> Path {
         let w = rect.height / (2.14 + 1.24)
-        let x = rect.midX - w / 2
-        var path = Path()
+        let cell = max(1, (w / 24).rounded())
         let strap = w * 0.8
-        path.addRoundedRect(in: CGRect(x: rect.midX - strap / 2, y: rect.minY, width: strap, height: rect.height),
-                            cornerSize: CGSize(width: w * 0.16, height: w * 0.16))
-        path.addRoundedRect(in: CGRect(x: x, y: rect.minY + w * 0.62, width: w, height: w * 2.14),
-                            cornerSize: CGSize(width: w / 2, height: w / 2))
+        var path = PixelRectangle(radius: w * 0.16, pixel: cell)
+            .path(in: CGRect(x: rect.midX - strap / 2, y: rect.minY, width: strap, height: rect.height))
+        path.addPath(PixelRectangle(radius: w / 2, pixel: cell)
+            .path(in: CGRect(x: rect.midX - w / 2, y: rect.minY + w * 0.62, width: w, height: w * 2.14)))
         return path
     }
 }

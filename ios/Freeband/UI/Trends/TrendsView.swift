@@ -34,12 +34,10 @@ struct TrendsView: View {
                                                 .padding(.trailing, FBSpace.xs)
                                         }
                                         .overlay(alignment: .topTrailing) {
-                                            Image(systemName: "chevron.right")
-                                                .font(.system(size: 12, weight: .medium))
+                                            PixelIcon(.chevronRight, size: 12)
                                                 .foregroundStyle(.textTertiary)
                                                 .padding(.top, FBSpace.m)
                                                 .padding(.trailing, FBSpace.s - 2)
-                                                .accessibilityHidden(true)
                                         }
                                         .contentShape(Rectangle())
                                     }
@@ -47,7 +45,7 @@ struct TrendsView: View {
                                 }
                             }
                         } else {
-                            EmptyState(systemImage: "chart.xyaxis.line", title: String(localized: "No band yet"),
+                            EmptyState(icon: .chartLine, title: String(localized: "No band yet"),
                                        message: String(localized: "Add your band to see how your days compare."))
                         }
                     }
@@ -58,8 +56,7 @@ struct TrendsView: View {
             .debugScroll(proxy)
             }
             .fbScreen()
-            .navigationTitle(String(localized: "Trends"))
-            .navigationBarTitleDisplayMode(.large)
+            .pixelNavigationBar(String(localized: "Trends"), large: true)
             .routeDestinations()
         }
     }
@@ -187,8 +184,7 @@ struct TrendDetailView: View {
             .padding(.bottom, FBSpace.xl)
         }
         .fbScreen()
-        .navigationTitle(metric.title)
-        .navigationBarTitleDisplayMode(.inline)
+        .pixelNavigationBar(metric.title)
     }
 }
 

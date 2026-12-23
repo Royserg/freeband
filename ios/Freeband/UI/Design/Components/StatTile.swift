@@ -63,9 +63,8 @@ struct StatTile: View {
 
     @ViewBuilder private var change: some View {
         if let delta, value != nil {
-            Text("\(Image(systemName: delta.symbol)) \(delta.text)")
+            Text("\(delta.symbol.image(size: 12)) \(delta.text)")
                 .textStyle(.caption)
-                .imageScale(.small)
                 .monospacedDigit()
                 .foregroundStyle(.textSecondary)
                 .lineLimit(1)

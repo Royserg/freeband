@@ -38,6 +38,8 @@ private struct PairingPage<Content: View>: View {
                         content
                     }
                 }
+                .textStyle(.body)
+                .foregroundStyle(.textPrimary)
                 .padding(FBSpace.gutter)
                 .containerRelativeFrame(.horizontal, alignment: .leading)
             }
@@ -75,28 +77,32 @@ struct PhoneXiaomiSetup: View {
             } else if setup.busy {
                 progress
             } else {
-                if let error = setup.failure { Text(error).foregroundStyle(.low) }
+                if let error = setup.failure {
+                    Label {
+                        Text(error)
+                    } icon: {
+                        PixelIcon(.circleAlert)
+                    }
+                    .foregroundStyle(.low)
+                }
                 if setup.lookupOnly {
-                    Text("Sign in with the same account and region you used to pair. Freeband reads your Xiaomi device list without changing the pairing. The band may still refuse a second device.")
+                    Text("Sign in with the same account and region you used to pair. Monoband reads your Xiaomi device list without changing the pairing. The band may still refuse a second device.")
                 } else {
                     if setup.transferring {
                         Text("Use the same Xiaomi account and region as on the Mac. A new account will not work. Keep Connect new phone open on the band. After approval, choose the matching address to start pairing.")
                         Text("Switching can stop the Mac from connecting. It does not add a second simultaneous connection.")
                             .textStyle(.headline)
                     }
-                    Text("Xiaomi receives the band’s Bluetooth address, serial number, model and device ID to register it. Freeband then reads your device list.")
+                    Text("Xiaomi receives the band’s Bluetooth address, serial number, model and device ID to register it. Monoband then reads your device list.")
                     Toggle("I understand this can replace the current pairing and erase data on the band.", isOn: $consent)
+                        .toggleStyle(.pixel)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                Footnote(String(localized: "Only the band key is kept in Keychain. Freeband does not send health history to Xiaomi."))
-                VStack(alignment: .leading, spacing: FBSpace.xxs) {
-                    Text("Xiaomi account region").textStyle(.subhead).foregroundStyle(.textSecondary)
-                    Picker("Xiaomi account region", selection: $setup.region) {
-                        ForEach(XiaomiRegion.allCases, id: \.self) { region in Text(region.title).tag(region) }
-                    }
-                    .pickerStyle(.menu)
-                    .labelsHidden()
-                }
+                Footnote(String(localized: "Only the band key is kept in Keychain. Monoband does not send health history to Xiaomi."))
+                PixelSelect(title: String(localized: "Xiaomi account region"), selection: $setup.region,
+                            options: XiaomiRegion.allCases, label: \.title)
+                    .padding(.horizontal, FBSpace.s)
+                    .pixelFrame(.control)
                 Button(signInTitle) {
                     start()
                 }.buttonStyle(.fbPrimary).disabled(!setup.lookupOnly && !consent)
@@ -114,7 +120,7 @@ struct PhoneXiaomiSetup: View {
             Text("Waiting for Xiaomi approval. If you only created an account or closed the page, reopen sign-in and approve this request. Return here after approval.")
             Button("Open Xiaomi sign-in") { browser = true }.buttonStyle(.fbPrimary)
         } else if let number = setup.comparison {
-            Text(number).font(.title.monospacedDigit()).privacySensitive()
+            Text(number).textStyle(.figureL).privacySensitive()
             Text("Confirm only if the band shows the same number.")
             Button("Numbers match") { setup.accept() }.buttonStyle(.fbPrimary)
         } else if !setup.addresses.isEmpty {
@@ -130,7 +136,7 @@ struct PhoneXiaomiSetup: View {
                 }.buttonStyle(.fbSecondary(fullWidth: true))
             }
         } else {
-            ProgressView()
+            PixelSpinner(size: 24)
         }
         Button("Stop") { setup.stop() }.buttonStyle(.fbSecondary(fullWidth: true))
     }
@@ -172,8 +178,9 @@ struct LocalSetup: View {
             } else {
                 if !link.macPairingStatus.isEmpty { Text(link.macPairingStatus) }
                 Text("Only for bands that offer local pairing. No account or internet connection is used.")
-                SecureField("Code on the band, if shown", text: $code).keyboardType(.numberPad).textFieldStyle(.roundedBorder)
+                SecureField("Code on the band, if shown", text: $code).keyboardType(.numberPad).pixelField()
                 Toggle("I understand this can replace the current pairing and erase data on the band.", isOn: $consent)
+                    .toggleStyle(.pixel)
                     .fixedSize(horizontal: false, vertical: true)
                 Button("Pair offline") { start() }.buttonStyle(.fbPrimary).disabled(!consent)
             }
@@ -188,7 +195,7 @@ struct LocalSetup: View {
     }
 
     private func start() {
-        let config = MiBind.Config(userID: UUID().uuidString, appDeviceID: UUID().uuidString, deviceName: "Freeband", dynamicCode: code)
+        let config = MiBind.Config(userID: UUID().uuidString, appDeviceID: UUID().uuidString, deviceName: "Monoband", dynamicCode: code)
         link.onMacBound = { [weak link] id, bound in
             link?.onMacBound = nil
             guard id == device.id else { return }

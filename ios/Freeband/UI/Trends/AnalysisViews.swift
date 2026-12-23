@@ -35,7 +35,7 @@ struct ReviewCard: View {
                     }
                 }
                 if hasAnything {
-                    Rectangle().fill(.hairline).frame(height: FBStroke.hairline)
+                    PixelDivider()
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: FBSpace.s, alignment: .topLeading), count: 3),
                               alignment: .leading, spacing: FBSpace.m) {
                         ForEach(review.changes, id: \.metric) { change in
@@ -48,17 +48,19 @@ struct ReviewCard: View {
     }
 }
 
-/// One thing worth saying: the icon's shape carries the tone, colour only repeats it.
+/// One thing worth saying: the icon's shape carries the tone.
 struct NoteRow: View {
     let tone: Insight.Tone
     let title: String
     let detail: String
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: FBSpace.s) {
-            Image(systemName: tone.symbol)
+        HStack(alignment: .top, spacing: FBSpace.s) {
+            PixelIcon(tone.symbol, size: dynamicTypeSize.isAccessibilitySize ? 32 : 16)
                 .foregroundStyle(tone.color)
-                .accessibilityHidden(true)
+                .padding(.top, 2)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).textStyle(.figureS).foregroundStyle(.textPrimary)
                 Text(detail).textStyle(.subhead).foregroundStyle(.textSecondary)
@@ -71,19 +73,18 @@ struct NoteRow: View {
 }
 
 extension Insight.Tone {
-    var symbol: String {
+    var symbol: PixelSymbol {
         switch self {
-        case .warning: "exclamationmark.triangle"
-        case .notice: "info.circle"
-        case .good: "checkmark.circle"
+        case .warning: .triangleAlert
+        case .notice: .info
+        case .good: .circleCheck
         }
     }
 
     var color: Color {
         switch self {
-        case .warning: .low
-        case .notice: .fair
-        case .good: .good
+        case .warning, .good: .textPrimary
+        case .notice: .textSecondary
         }
     }
 }
@@ -102,11 +103,14 @@ private struct ReviewCell: View {
                 .minimumScaleFactor(0.6)
             if let delta = change.delta, change.metric.isVisible(delta) {
                 HStack(spacing: 2) {
-                    Image(systemName: delta > 0 ? "arrow.up" : "arrow.down").font(.system(size: 10, weight: .semibold))
+                    PixelIcon(delta > 0 ? .arrowUp : .arrowDown, size: 12)
                     Text(change.metric.formatDelta(abs(delta)))
                 }
                 .textStyle(.caption)
                 .foregroundStyle(change.metric.color(delta))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(delta > 0 ? Text("up \(change.metric.formatDelta(abs(delta)))")
+                                              : Text("down \(change.metric.formatDelta(abs(delta)))"))
             } else if change.delta != nil {
                 Text("No change").textStyle(.caption).foregroundStyle(.textTertiary)
             } else {
@@ -158,12 +162,12 @@ extension ReviewMetric {
         }
     }
 
-    /// Green when the change is the kind a body wants, amber when not; Strain takes no side.
+    /// Full ink when the change is the kind a body wants, dimmed when not; Strain takes no side.
     func color(_ delta: Double) -> Color {
         switch self {
         case .strain: .textSecondary
-        case .restingHR: delta < 0 ? .good : .fair
-        default: delta > 0 ? .good : .fair
+        case .restingHR: delta < 0 ? .textPrimary : .textSecondary
+        default: delta > 0 ? .textPrimary : .textSecondary
         }
     }
 }
@@ -212,21 +216,21 @@ extension ReviewFinding {
 
 // MARK: - Shared chart parts
 
-private struct LegendItem: View {
-    let color: Color
-    let text: String
-    var round = false
+private struct Legend: View {
+    let items: [(fill: AnyShapeStyle, text: String)]
 
     var body: some View {
-        HStack(spacing: FBSpace.xxs) {
-            Group {
-                if round { Circle().fill(color) } else { RoundedRectangle(cornerRadius: 2).fill(color) }
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: FBSpace.s, alignment: .leading)],
+                  alignment: .leading, spacing: FBSpace.xxs) {
+            ForEach(items, id: \.text) { item in
+                HStack(spacing: FBSpace.xxs) {
+                    Rectangle().fill(item.fill).frame(width: 12, height: 12)
+                    Text(item.text)
+                        .textStyle(.caption)
+                        .foregroundStyle(.textSecondary)
+                }
             }
-            .frame(width: 8, height: 8)
-            Text(text)
         }
-        .textStyle(.caption)
-        .foregroundStyle(.textSecondary)
     }
 }
 
@@ -254,13 +258,13 @@ private extension View {
                 }
             }
             .chartPlotStyle { plot in
-                plot.overlay(alignment: .bottom) { Rectangle().fill(.hairlineStrong).frame(height: FBStroke.hairline) }
+                plot.overlay(alignment: .bottom) { Rectangle().fill(.hairlineStrong).frame(height: 2) }
             }
     }
 }
 
 @AxisMarkBuilder private func gridMark(_ label: String) -> some AxisMark {
-    AxisGridLine(stroke: StrokeStyle(lineWidth: FBStroke.hairline)).foregroundStyle(.hairline)
+    AxisGridLine(stroke: StrokeStyle(lineWidth: FBStroke.hairline, dash: [2, 4])).foregroundStyle(.hairlineStrong)
     AxisValueLabel { Text(label).font(.fb(.caption)).foregroundStyle(.textSecondary) }
 }
 
@@ -270,9 +274,9 @@ private func noData(_ text: String) -> some View {
 
 // MARK: - Strain and recovery
 
-/// The day's load as a bar and the recovery it met as a dot in its band's colour, on one
-/// grid: Strain runs 0 to 21 on the left, Recovery 0 to 100 on the right, and the thirds of
-/// both fall on the same lines (7 and 14; 33 and 67).
+/// The day's load as a dithered bar and the recovery it met as a square, on one grid: Strain
+/// runs 0 to 21 on the left, Recovery 0 to 100 on the right, and the thirds of both fall on
+/// the same lines (7 and 14; 33 and 67).
 struct StrainRecoveryChart: View {
     let rows: [AnalysisRow]
     let range: TrendRange
@@ -306,18 +310,20 @@ struct StrainRecoveryChart: View {
                     ForEach(rows) { row in
                         if let strain = row.day.strain {
                             BarMark(x: .value("Day", row.date, unit: .day), y: .value("Strain", strain))
-                                .foregroundStyle(Color.activity.opacity(0.55))
-                                .cornerRadius(2)
+                                .foregroundStyle(PixelDither.half.paint())
+                                .cornerRadius(0)
                         }
                     }
                     ForEach(range == .week ? dots : []) { dot in
                         LineMark(x: .value("Day", dot.date), y: .value("Recovery", dot.recovery * 0.21), series: .value("Run", dot.run))
-                            .foregroundStyle(Color.textTertiary)
-                            .lineStyle(StrokeStyle(lineWidth: 1))
+                            .foregroundStyle(Color.textPrimary)
+                            .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .square, lineJoin: .miter))
+                            .interpolationMethod(.stepCenter)
                     }
                     ForEach(dots) { dot in
                         PointMark(x: .value("Day", dot.date), y: .value("Recovery", dot.recovery * 0.21))
-                            .foregroundStyle(ScoreBand.recovery(dot.recovery).color)
+                            .foregroundStyle(Color.textPrimary)
+                            .symbol(.square)
                             .symbolSize(range == .quarter ? 18 : 46)
                     }
                 }
@@ -336,10 +342,8 @@ struct StrainRecoveryChart: View {
                 .dayAxis(range, from: first.date, to: last.date)
                 .frame(height: 180)
                 .accessibilityLabel(Text("Strain and recovery by day"))
-                HStack(spacing: FBSpace.s) {
-                    LegendItem(color: Color.activity.opacity(0.55), text: String(localized: "Strain, left"))
-                    LegendItem(color: .good, text: String(localized: "Recovery, right"), round: true)
-                }
+                Legend(items: [(AnyShapeStyle(PixelDither.half.paint()), String(localized: "Strain, left")),
+                               (AnyShapeStyle(Color.textPrimary), String(localized: "Recovery, right"))])
             }
         } else {
             noData(String(localized: "No strain or recovery in these days yet."))
@@ -355,12 +359,24 @@ struct SleepNeedChart: View {
     let range: TrendRange
     let needMinutes: Double
 
+    private enum Stage: Int {
+        case deep, rem, light, nap
+
+        var fill: AnyShapeStyle {
+            switch self {
+            case .deep: AnyShapeStyle(Color.stageDeep)
+            case .rem: AnyShapeStyle(PixelDither.threeQuarter.paint())
+            case .light: AnyShapeStyle(Color.stageLight)
+            case .nap: AnyShapeStyle(PixelDither.quarter.paint())
+            }
+        }
+    }
+
     private struct Part: Identifiable {
         let date: Date
-        let order: Int
+        let stage: Stage
         let hours: Double
-        let color: Color
-        var id: String { "\(date.timeIntervalSince1970)-\(order)" }
+        var id: String { "\(date.timeIntervalSince1970)-\(stage.rawValue)" }
     }
 
     private var parts: [Part] {
@@ -368,14 +384,14 @@ struct SleepNeedChart: View {
             guard let total = row.day.sleepMinutes else { return [] }
             var out: [Part] = []
             if let deep = row.deep, let rem = row.rem, let light = row.light, deep + rem + light > 0 {
-                out = [Part(date: row.date, order: 0, hours: deep / 60, color: .stageDeep),
-                       Part(date: row.date, order: 1, hours: rem / 60, color: .stageRem),
-                       Part(date: row.date, order: 2, hours: light / 60, color: .stageLight)]
+                out = [Part(date: row.date, stage: .deep, hours: deep / 60),
+                       Part(date: row.date, stage: .rem, hours: rem / 60),
+                       Part(date: row.date, stage: .light, hours: light / 60)]
             } else {
-                out = [Part(date: row.date, order: 2, hours: total / 60, color: .stageLight)]
+                out = [Part(date: row.date, stage: .light, hours: total / 60)]
             }
             if row.day.napMinutes > 0 {
-                out.append(Part(date: row.date, order: 3, hours: row.day.napMinutes / 60, color: Color.sleep.opacity(0.3)))
+                out.append(Part(date: row.date, stage: .nap, hours: row.day.napMinutes / 60))
             }
             return out
         }
@@ -390,11 +406,12 @@ struct SleepNeedChart: View {
                 Chart {
                     ForEach(parts) { part in
                         BarMark(x: .value("Day", part.date, unit: .day), y: .value("Hours", part.hours))
-                            .foregroundStyle(part.color)
+                            .foregroundStyle(part.stage.fill)
+                            .cornerRadius(0)
                     }
                     RuleMark(y: .value("Need", needMinutes / 60))
                         .foregroundStyle(Color.textSecondary)
-                        .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                        .lineStyle(StrokeStyle(lineWidth: 2, dash: [4, 4]))
                 }
                 .chartYScale(domain: 0 ... top.rounded(.up))
                 .chartYAxis {
@@ -405,12 +422,10 @@ struct SleepNeedChart: View {
                 .dayAxis(range, from: first.date, to: last.date)
                 .frame(height: 180)
                 .accessibilityLabel(Text("Hours slept each night, against the need"))
-                HStack(spacing: FBSpace.s) {
-                    LegendItem(color: .stageDeep, text: String(localized: "Deep", comment: "Sleep stage"))
-                    LegendItem(color: .stageRem, text: String(localized: "REM", comment: "Sleep stage"))
-                    LegendItem(color: .stageLight, text: String(localized: "Light", comment: "Sleep stage"))
-                    LegendItem(color: Color.sleep.opacity(0.3), text: String(localized: "Nap"))
-                }
+                Legend(items: [(Stage.deep.fill, String(localized: "Deep", comment: "Sleep stage")),
+                               (Stage.rem.fill, String(localized: "REM", comment: "Sleep stage")),
+                               (Stage.light.fill, String(localized: "Light", comment: "Sleep stage")),
+                               (Stage.nap.fill, String(localized: "Nap"))])
             }
         } else {
             noData(String(localized: "No nights in these days yet."))
@@ -461,13 +476,13 @@ struct SleepTimingChart: View {
                                 yStart: .value("Bed", -night.bed), yEnd: .value("Wake", -night.wake),
                                 width: range == .week ? .fixed(14) : .automatic)
                             .foregroundStyle(Color.sleep)
-                            .cornerRadius(range == .quarter ? 1 : 4)
+                            .cornerRadius(0)
                     }
                     if let timing {
                         RuleMark(y: .value("Mean bed", -timing.meanBed))
-                            .foregroundStyle(Color.textSecondary).lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                            .foregroundStyle(Color.textSecondary).lineStyle(StrokeStyle(lineWidth: 2, dash: [4, 4]))
                         RuleMark(y: .value("Mean wake", -timing.meanWake))
-                            .foregroundStyle(Color.textSecondary).lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                            .foregroundStyle(Color.textSecondary).lineStyle(StrokeStyle(lineWidth: 2, dash: [4, 4]))
                     }
                 }
                 .chartYScale(domain: -latest ... -earliest)
@@ -514,8 +529,8 @@ struct VitalRow: Identifiable {
     var id: String { title }
 }
 
-/// The latest vitals, each on a track where the shaded stretch is the person's normal range
-/// (two sigma either side of the 14-day median) and the dot is today.
+/// The latest vitals, each on a track where the dithered stretch is the person's normal range
+/// (two sigma either side of the 14-day median) and the square is today.
 struct HealthMonitorCard: View {
     let rows: [VitalRow]
 
@@ -540,7 +555,7 @@ struct HealthMonitorCard: View {
                         }
                     }
                     .accessibilityElement(children: .combine)
-                    if i < rows.count - 1 { Rectangle().fill(.hairline).frame(height: FBStroke.hairline) }
+                    if i < rows.count - 1 { PixelDivider() }
                 }
             }
         }
@@ -559,15 +574,15 @@ struct HealthMonitorCard: View {
     private func statusColor(_ row: VitalRow) -> Color {
         guard row.value != nil else { return .textTertiary }
         switch row.range.status {
-        case .within: return .good
-        case .above, .below: return .fair
-        case .calibrating: return .textSecondary
+        case .above, .below: return .textPrimary
+        case .within, .calibrating: return .textSecondary
         }
     }
 }
 
 /// The track spans four sigma either side of the median, so the normal range is always its
-/// middle half and the dot's distance from it reads the same for every vital.
+/// middle half and the marker's distance from it reads the same for every vital. The marker is
+/// solid inside the range and hollow outside it.
 private struct RangeTrack: View {
     let value: Double?
     let range: VitalRange
@@ -576,16 +591,17 @@ private struct RangeTrack: View {
         GeometryReader { geo in
             let width = geo.size.width
             ZStack(alignment: .leading) {
-                Capsule().fill(.hairline).frame(height: 6)
+                Rectangle().fill(.hairline).frame(height: 6)
                 if range.status != .calibrating {
-                    Capsule().fill(Color.textTertiary.opacity(0.55)).frame(width: width / 2, height: 6).offset(x: width / 4)
+                    Rectangle().fill(PixelDither.half.paint()).foregroundStyle(.textTertiary)
+                        .frame(width: width / 2, height: 6).offset(x: width / 4)
                     if let value, let low = range.low, let high = range.high, high > low {
                         let start = low - (high - low) / 2
                         let position = min(max((value - start) / (2 * (high - low)), 0.02), 0.98)
-                        Circle()
-                            .fill(range.status == .within ? Color.textPrimary : Color.fair)
+                        Color.clear
                             .frame(width: 12, height: 12)
-                            .overlay(Circle().stroke(.surface, lineWidth: 2))
+                            .pixelFrame(.tiny, fill: range.status == .within ? PixelColor.ink : PixelColor.paper,
+                                        line: PixelColor.ink)
                             .offset(x: width * position - 6)
                     }
                 }
@@ -611,6 +627,17 @@ struct ZoneDaysChart: View {
         var id: String { "\(date.timeIntervalSince1970)-\(zone)" }
     }
 
+    /// Denser pattern, harder zone.
+    private static func fill(_ zone: Int) -> AnyShapeStyle {
+        switch zone {
+        case 1: AnyShapeStyle(PixelColor.line)
+        case 2: AnyShapeStyle(PixelDither.quarter.paint())
+        case 3: AnyShapeStyle(PixelDither.half.paint())
+        case 4: AnyShapeStyle(PixelDither.threeQuarter.paint())
+        default: AnyShapeStyle(PixelColor.ink)
+        }
+    }
+
     var body: some View {
         let parts = rows.flatMap { row in
             (row.zones ?? []).enumerated().compactMap { i, minutes in minutes > 0 ? Part(date: row.date, zone: i + 1, minutes: minutes) : nil }
@@ -619,7 +646,8 @@ struct ZoneDaysChart: View {
             VStack(alignment: .leading, spacing: FBSpace.s) {
                 Chart(parts) { part in
                     BarMark(x: .value("Day", part.date, unit: .day), y: .value("Minutes", part.minutes))
-                        .foregroundStyle(Color.zone(part.zone))
+                        .foregroundStyle(Self.fill(part.zone))
+                        .cornerRadius(0)
                 }
                 .chartYAxis {
                     AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { value in
@@ -629,11 +657,7 @@ struct ZoneDaysChart: View {
                 .dayAxis(range, from: first.date, to: last.date)
                 .frame(height: 160)
                 .accessibilityLabel(Text("Minutes in each heart-rate zone by day"))
-                HStack(spacing: FBSpace.s) {
-                    ForEach(1 ... 5, id: \.self) { zone in
-                        LegendItem(color: .zone(zone), text: String(localized: "Zone \(zone)"))
-                    }
-                }
+                Legend(items: (1 ... 5).map { (Self.fill($0), String(localized: "Zone \($0)")) })
             }
         } else {
             noData(String(localized: "No time in heart-rate zones in these days yet."))

@@ -8,13 +8,13 @@
         "en": {
           "stringUnit": {
             "state": "new",
-            "value": "Freeband"
+            "value": "Monoband"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Freeband"
+            "value": "Monoband"
           }
         }
       }
@@ -26,13 +26,13 @@
         "en": {
           "stringUnit": {
             "state": "new",
-            "value": "Freeband"
+            "value": "Monoband"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Freeband"
+            "value": "Monoband"
           }
         }
       }
@@ -44,13 +44,13 @@
         "en": {
           "stringUnit": {
             "state": "new",
-            "value": "Freeband uses Bluetooth to talk directly to the band on your wrist."
+            "value": "Monoband uses Bluetooth to talk directly to the band on your wrist."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Freeband, bileğindeki bantla doğrudan konuşmak için Bluetooth kullanır."
+            "value": "Monoband, bileğindeki bantla doğrudan konuşmak için Bluetooth kullanır."
           }
         }
       }
@@ -62,13 +62,13 @@
         "en": {
           "stringUnit": {
             "state": "new",
-            "value": "If you turn on Share location with the band, Freeband sends this phone's location to your band when the band asks for it. It goes nowhere else."
+            "value": "If you turn on Share location with the band, Monoband sends this phone's location to your band when the band asks for it. It goes nowhere else."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Konumu bantla paylaş'ı açarsan Freeband, bant istediğinde bu telefonun konumunu bandına gönderir. Başka hiçbir yere gitmez."
+            "value": "Konumu bantla paylaş'ı açarsan Monoband, bant istediğinde bu telefonun konumunu bandına gönderir. Başka hiçbir yere gitmez."
           }
         }
       }

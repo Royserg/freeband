@@ -82,7 +82,7 @@ do {
     let paired = MacAppLogic.verdict(.pair, .complete, Facts(status: "Paired with the band. Connect again to log in with the new key."))
     check("the band's confirmation is the only success", paired.tone == .good && paired.title == "Paired")
 
-    let already = "The band is already paired with a phone or an app (HAVE_BOUND). Freeband does not unpair or reset a band: use the key of that pairing. No key was saved."
+    let already = "The band is already paired with a phone or an app (HAVE_BOUND). Monoband does not unpair or reset a band: use the key of that pairing. No key was saved."
     let refused = MacAppLogic.verdict(.pair, .failed(.pairingFailed), Facts(status: already))
     check("a refusal", refused.tone == .error && refused.title == "Not paired" && refused.detail == already)
 

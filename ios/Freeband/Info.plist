@@ -9,7 +9,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>Freeband</string>
+	<string>Monoband</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -22,7 +22,7 @@
 		<string>tr</string>
 	</array>
 	<key>CFBundleName</key>
-	<string>$(PRODUCT_NAME)</string>
+	<string>Monoband</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -34,16 +34,15 @@
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.healthcare-fitness</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>Freeband uses Bluetooth to talk directly to the band on your wrist.</string>
+	<string>Monoband uses Bluetooth to talk directly to the band on your wrist.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Freeband uses the camera to identify your band from its setup QR code.</string>
+	<string>Monoband uses the camera to identify your band from its setup QR code.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>If you turn on Share location with the band, Freeband sends this phone's location to your band when the band asks for it. It goes nowhere else.</string>
+	<string>If you turn on Share location with the band, Monoband sends this phone's location to your band when the band asks for it. It goes nowhere else.</string>
 	<key>UIAppFonts</key>
 	<array>
-		<string>OpenSauceSans-Regular.otf</string>
-		<string>OpenSauceSans-Medium.otf</string>
-		<string>OpenSauceSans-SemiBold.otf</string>
+		<string>GeistPixel-Square.otf</string>
+		<string>GeistPixel-Grid.otf</string>
 	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
@@ -57,7 +56,10 @@
 		<string>fetch</string>
 	</array>
 	<key>UILaunchScreen</key>
-	<dict/>
+	<dict>
+		<key>UIColorName</key>
+		<string>LaunchBackground</string>
+	</dict>
 	<key>UIRequiredDeviceCapabilities</key>
 	<array>
 		<string>bluetooth-le</string>

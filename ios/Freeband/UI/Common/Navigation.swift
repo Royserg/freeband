@@ -52,6 +52,15 @@ final class AppRouter: ObservableObject {
         }
     }
 
+    /// A tap on the tab bar: the selected tab pops to its root.
+    func select(_ tab: AppTab) {
+        if self.tab == tab {
+            path(tab).wrappedValue.removeAll()
+        } else {
+            self.tab = tab
+        }
+    }
+
     // MARK: band actions shared by Today, Band and the Live sheet
 
     func startLive(_ band: Band, model: AppModel) {

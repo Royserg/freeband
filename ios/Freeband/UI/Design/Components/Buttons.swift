@@ -1,69 +1,29 @@
 import SwiftUI
 
-// v3 buttons. Blue means "press to commit": FBPrimaryButtonStyle is the only blue in the app
-// (with on-state toggles). Secondary sits on surface, Tertiary is text, Destructive is
-// Tertiary in the destructive colour and always confirms. 44pt tall, radius 4, 15/500 label.
-// Never put filled buttons on cards.
+// The app's button styles, in the pixel kit's chrome. Primary is filled ink, Secondary framed,
+// Tertiary text, Destructive dashed and always confirmed. 44pt tall.
 
-/// Blue, white 15/500 label, 44pt, r4. One per screen, usually pinned at the bottom.
+/// Filled ink with a hard shadow. One per screen, usually pinned at the bottom.
 struct FBPrimaryButtonStyle: ButtonStyle {
     var fullWidth = true
 
     func makeBody(configuration: Configuration) -> some View {
-        FBPrimaryBody(configuration: configuration, fullWidth: fullWidth)
-    }
-
-    private struct FBPrimaryBody: View {
-        let configuration: Configuration
-        let fullWidth: Bool
-        @Environment(\.isEnabled) private var isEnabled
-
-        var body: some View {
-            configuration.label
-                .textStyle(.button)
-                .multilineTextAlignment(.center)
-                .foregroundStyle(isEnabled ? Color.onAction : Color.textTertiary)
-                .padding(.horizontal, FBSpace.m)
-                .padding(.vertical, 12)
-                .frame(maxWidth: fullWidth ? .infinity : nil, minHeight: FBSize.button)
-                .background(fill, in: RoundedRectangle(cornerRadius: FBRadius.control))
-                .contentShape(Rectangle())
-                .fbStateAnimation(configuration.isPressed)
-        }
-
-        private var fill: Color {
-            guard isEnabled else { return .surface }
-            return configuration.isPressed ? .actionPressed : .action
-        }
+        configuration.label
+            .textStyle(.button)
+            .multilineTextAlignment(.center)
+            .modifier(PixelButtonChrome(kind: .primary, isPressed: configuration.isPressed, fullWidth: fullWidth))
     }
 }
 
-/// Surface fill, primary text. For the second action, or the only action in an empty state.
+/// Framed. For the second action, or the only action in an empty state.
 struct FBSecondaryButtonStyle: ButtonStyle {
     var fullWidth = false
 
     func makeBody(configuration: Configuration) -> some View {
-        FBSecondaryBody(configuration: configuration, fullWidth: fullWidth)
-    }
-
-    private struct FBSecondaryBody: View {
-        let configuration: Configuration
-        let fullWidth: Bool
-        @Environment(\.isEnabled) private var isEnabled
-
-        var body: some View {
-            configuration.label
-                .textStyle(.button)
-                .multilineTextAlignment(.center)
-                .foregroundStyle(isEnabled ? Color.textPrimary : Color.textTertiary)
-                .padding(.horizontal, FBSpace.m)
-                .padding(.vertical, 12)
-                .frame(maxWidth: fullWidth ? .infinity : nil, minHeight: FBSize.button)
-                .background(configuration.isPressed ? Color.hairline : Color.surface,
-                            in: RoundedRectangle(cornerRadius: FBRadius.control))
-                .contentShape(Rectangle())
-                .fbStateAnimation(configuration.isPressed)
-        }
+        configuration.label
+            .textStyle(.button)
+            .multilineTextAlignment(.center)
+            .modifier(PixelButtonChrome(kind: .secondary, isPressed: configuration.isPressed, fullWidth: fullWidth))
     }
 }
 
@@ -76,7 +36,7 @@ struct FBTertiaryButtonStyle: ButtonStyle {
         FBTertiaryBody(configuration: configuration, tint: tint, fullWidth: fullWidth)
     }
 
-    fileprivate struct FBTertiaryBody: View {
+    private struct FBTertiaryBody: View {
         let configuration: Configuration
         let tint: Color
         let fullWidth: Bool
@@ -95,12 +55,15 @@ struct FBTertiaryButtonStyle: ButtonStyle {
     }
 }
 
-/// Tertiary in the destructive colour. Pair it with a confirmation (see `FBDestructiveButton`).
+/// Dashed frame. Pair it with a confirmation (see `FBDestructiveButton`).
 struct FBDestructiveButtonStyle: ButtonStyle {
     var fullWidth = false
 
     func makeBody(configuration: Configuration) -> some View {
-        FBTertiaryButtonStyle.FBTertiaryBody(configuration: configuration, tint: .destructive, fullWidth: fullWidth)
+        configuration.label
+            .textStyle(.button)
+            .multilineTextAlignment(.center)
+            .modifier(PixelButtonChrome(kind: .destructive, isPressed: configuration.isPressed, fullWidth: fullWidth))
     }
 }
 
@@ -124,7 +87,7 @@ extension ButtonStyle where Self == FBDestructiveButtonStyle {
     static func fbDestructive(fullWidth: Bool) -> FBDestructiveButtonStyle { FBDestructiveButtonStyle(fullWidth: fullWidth) }
 }
 
-/// A destructive text button that asks first: "Delete alarm" → confirmation dialog.
+/// A destructive button that asks first: "Delete alarm" → confirmation dialog.
 struct FBDestructiveButton: View {
     let title: String
     var confirmTitle: String?
@@ -137,12 +100,8 @@ struct FBDestructiveButton: View {
     var body: some View {
         Button(title) { confirming = true }
             .buttonStyle(.fbDestructive(fullWidth: fullWidth))
-            .confirmationDialog(title, isPresented: $confirming, titleVisibility: message == nil ? .automatic : .visible) {
-                Button(confirmTitle ?? title, role: .destructive, action: action)
-                Button(String(localized: "Cancel"), role: .cancel) {}
-            } message: {
-                if let message { Text(message) }
-            }
+            .pixelDialog(title, isPresented: $confirming, message: message,
+                         actions: [PixelDialogAction(confirmTitle ?? title, role: .destructive, action: action)])
     }
 }
 

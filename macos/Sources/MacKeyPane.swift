@@ -46,26 +46,23 @@ struct MacKeyPane: View {
     // MARK: the key
 
     private var key: some View {
-        MacCard(title: "Key on this Mac", systemImage: "key",
-                note: "The band’s 16-byte login key is kept in this Mac’s Keychain. Freeband never displays it or uploads it.") {
+        MacCard(title: "Key on this Mac", icon: .keyRound,
+                note: "The band’s 16-byte login key is kept in this Mac’s Keychain. Monoband never displays it or uploads it.") {
             stored
             candidate
-            Divider()
+            PixelDivider()
             typed
             imported
             if let keyError {
                 MacBanner(tone: .error, text: keyError)
             }
-            Divider()
+            PixelDivider()
             Button("Forget the key on this Mac…", role: .destructive) { forgetting = true }
                 .buttonStyle(.macDestructive)
                 .disabled(!canForget || model.running?.band == band.id)
-                .confirmationDialog("Forget the key of \(band.label)?", isPresented: $forgetting) {
-                    Button("Forget the Key", role: .destructive) { model.forgetKey(band.id) }
-                    Button("Cancel", role: .cancel) {}
-                } message: {
-                    Text("The key is removed from this Mac's Keychain and from memory. Nothing is sent to the band: its pairing stays as it is, and Freeband does not unpair or reset it. Without the key this Mac cannot log in until you add the key again.")
-                }
+                .pixelDialog("Forget the key of \(band.label)?", isPresented: $forgetting,
+                             message: "The key is removed from this Mac's Keychain and from memory. Nothing is sent to the band: its pairing stays as it is, and Monoband does not unpair or reset it. Without the key this Mac cannot log in until you add the key again.",
+                             actions: [PixelDialogAction("Forget the Key", role: .destructive) { model.forgetKey(band.id) }])
         }
         .fileImporter(isPresented: $choosing, allowedContentTypes: [.folder, .data, .item]) { result in
             switch result {
@@ -86,7 +83,7 @@ struct MacKeyPane: View {
     @ViewBuilder private var stored: some View {
         if model.unsaved[band.id] != nil {
             MacBanner(tone: .warning, title: "A confirmed key is not saved",
-                      text: "The band accepted this key, but the Keychain did not take it. Freeband uses it from memory until it quits, and this window stays open until the key is saved. Save it again before you quit: this Mac cannot log in to the band without it.") {
+                      text: "The band accepted this key, but the Keychain did not take it. Monoband uses it from memory until it quits, and this window stays open until the key is saved. Save it again before you quit: this Mac cannot log in to the band without it.") {
                 Button("Save again") { model.persist(band.id) }
                     .buttonStyle(.macPrimary)
             }
@@ -110,7 +107,7 @@ struct MacKeyPane: View {
         if let waiting = model.candidates[band.id] {
             let nothingStored = model.keyStates[band.id] == .missing && model.unsaved[band.id] == nil
             MacBanner(tone: .info, title: "A key waits to be verified",
-                      text: "\(waiting.record.keys.count == 1 ? "One key" : "\(waiting.record.keys.count) candidate keys") (\(waiting.source)), in memory only. Freeband stores it when the band accepts a login with it. A login that fails changes nothing that is stored.")
+                      text: "\(waiting.record.keys.count == 1 ? "One key" : "\(waiting.record.keys.count) candidate keys") (\(waiting.source)), in memory only. Monoband stores it when the band accepts a login with it. A login that fails changes nothing that is stored.")
             HStack(spacing: 8) {
                 Button("Verify with the band") { model.verifyCandidate(band.id) }
                     .buttonStyle(.macPrimary)
@@ -135,11 +132,10 @@ struct MacKeyPane: View {
     private var typed: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Type or paste the key")
-                .font(.fb(MacType.button))
-                .foregroundStyle(MacColor.textPrimary)
+                .font(.pixel(MacType.button))
             HStack(spacing: 8) {
-                SecureField("32 hexadecimal characters", text: $typedKey)
-                    .textFieldStyle(.roundedBorder)
+                SecureField("Band key", text: $typedKey, prompt: .placeholder("32 hex characters"))
+                    .pixelField()
                     .onSubmit(useTyped)
                     .accessibilityLabel("Band key, 32 hexadecimal characters")
                 Button("Use this key", action: useTyped)
@@ -152,25 +148,22 @@ struct MacKeyPane: View {
     private var imported: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Or read it from a Mi Fitness folder")
-                .font(.fb(MacType.button))
-                .foregroundStyle(MacColor.textPrimary)
-            MacText("On an iPhone the key is in the Mi Fitness folder of the Files app. Copy that folder to this Mac yourself, then choose it here, or its VirtualDevice_registerList/manifest.sqlite. Freeband reads only what you choose and searches nowhere else.",
+                .font(.pixel(MacType.button))
+            MacText("On an iPhone the key is in the Mi Fitness folder of the Files app. Copy that folder to this Mac yourself, then choose it here, or its VirtualDevice_registerList/manifest.sqlite. Monoband reads only what you choose and searches nowhere else.",
                     secondary: true)
             HStack(spacing: 8) {
                 Button("Choose folder or manifest…") { choosing = true }
                     .buttonStyle(.macSecondary)
                     .disabled(reading)
-                if reading { ProgressView().controlSize(.small).accessibilityLabel("Reading the folder") }
+                if reading {
+                    PixelSpinner()
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("Reading the folder")
+                }
             }
             if !groups.isEmpty {
-                Picker("Which band is this one?", selection: $chosenGroup) {
-                    ForEach(Array(groups.enumerated()), id: \.offset) { index, group in
-                        Text(Self.describe(group)).tag(Optional(index))
-                    }
-                }
-                .pickerStyle(.radioGroup)
-                .font(.fb(MacType.subhead))
-                MacText("The folder has the keys of \(groups.count == 1 ? "one band" : "\(groups.count) bands"). Freeband does not choose for you: pick the band this entry stands for.",
+                choices
+                MacText("The folder has the keys of \(groups.count == 1 ? "one band" : "\(groups.count) bands"). Monoband does not choose for you: pick the band this entry stands for.",
                         secondary: true)
                 Button("Use the chosen band's keys") {
                     guard let chosenGroup, groups.indices.contains(chosenGroup) else { return }
@@ -182,6 +175,27 @@ struct MacKeyPane: View {
                 .disabled(chosenGroup == nil)
             }
         }
+    }
+
+    private var choices: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Which band is this one?")
+                .font(.pixel(MacType.subhead))
+                .accessibilityAddTraits(.isHeader)
+            ForEach(Array(groups.enumerated()), id: \.offset) { index, group in
+                let selected = chosenGroup == index
+                Button { chosenGroup = index } label: {
+                    HStack(spacing: 10) {
+                        PixelIcon(selected ? .circleCheck : .circle)
+                        Text(Self.describe(group))
+                            .font(.pixel(MacType.subhead))
+                    }
+                }
+                .buttonStyle(MacRowStyle(selected: selected))
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }
+        .accessibilityElement(children: .contain)
     }
 
     /// The name Mi Fitness kept for the band and how many keys it has. Never the keys.
@@ -226,12 +240,11 @@ struct MacKeyPane: View {
 
     private var pairing: some View {
         let current = model.running?.band == band.id && model.running?.action.isPairing == true ? model.running : nil
-        return MacCard(title: "Pair without the vendor app", systemImage: "link.badge.plus",
+        return MacCard(title: "Pair without the vendor app", icon: .link,
                        note: "Ask first, then choose the method the band supports. Both pairing methods are experimental.") {
             VStack(alignment: .leading, spacing: 8) {
                 Text("1. Ask the band how it pairs")
-                    .font(.fb(MacType.button))
-                    .foregroundStyle(MacColor.textPrimary)
+                    .font(.pixel(MacType.button))
                 MacText("The probe needs no key. It sends the first step of a pairing only, reads the answer and stops: local pairing offered, the vendor's server wanted, already paired, or no answer.",
                         secondary: true)
                 Button("Ask the band") { model.probe(band.id) }
@@ -250,39 +263,37 @@ struct MacKeyPane: View {
                         : "The new key is in memory only: see Key on this Mac.", secondary: true)
                 }
             }
-            Divider()
+            PixelDivider()
             VStack(alignment: .leading, spacing: 8) {
-                Text("2. Server pairing (SERVER_PSK)").font(.fb(MacType.button))
+                Text("2. Server pairing (SERVER_PSK)").font(.pixel(MacType.button))
                 MacText("Initial setup with a Xiaomi account. Internet is required for pairing only. Review what is shared before signing in.", secondary: true)
                 Button("Pair with Xiaomi…") { model.presentSetup(band) }
                     .buttonStyle(.macPrimary)
                     .disabled(!idle)
             }
-            Divider()
+            PixelDivider()
             VStack(alignment: .leading, spacing: 8) {
                 Text("Or pair offline (APP_LOCAL)")
-                    .font(.fb(MacType.button))
-                    .foregroundStyle(MacColor.textPrimary)
+                    .font(.pixel(MacType.button))
                 MacBanner(tone: .warning, title: "Before you pair",
-                          text: "A band keeps one pairing. A band that is paired with a phone may refuse, and Freeband then stops. If it accepts, expect the phone's app to lose the band, the key from that app to stop working, and the data on the band to be erased: none of this is verified. Freeband cannot undo a pairing, and it never unpairs or resets a band.")
-                TextField("Code shown on the band (only if it shows one)", text: $pairingCode)
-                    .textFieldStyle(.roundedBorder)
+                          text: "A band keeps one pairing. A band that is paired with a phone may refuse, and Monoband then stops. If it accepts, expect the phone's app to lose the band, the key from that app to stop working, and the data on the band to be erased: none of this is verified. Monoband cannot undo a pairing, and it never unpairs or resets a band.")
+                TextField("Code shown on the band (only if it shows one)", text: $pairingCode,
+                          prompt: .placeholder("Code on the band, if shown"))
+                    .pixelField()
                     .disabled(!idle)
                 Toggle("I understand that a new pairing can replace the band's current pairing and its data.", isOn: $understood)
-                    .font(.fb(MacType.subhead))
-                    .foregroundStyle(MacColor.textBody)
+                    .toggleStyle(.pixel)
+                    .font(.pixel(MacType.subhead))
+                    .foregroundStyle(PixelColor.body)
                 Button("Pair offline…") { confirmingPair = true }
                     .buttonStyle(.macPrimary)
                     .disabled(!understood || !idle)
-                    .confirmationDialog("Pair \(band.label) with this Mac?", isPresented: $confirmingPair) {
-                        Button("Pair") {
-                            model.pair(band.id, code: pairingCode)
-                            understood = false
-                        }
-                        Button("Cancel", role: .cancel) {}
-                    } message: {
-                        Text("Freeband asks the band for a local pairing and goes on only if the band offers one. Keep the band awake and be ready to confirm on it.")
-                    }
+                    .pixelDialog("Pair \(band.label) with this Mac?", isPresented: $confirmingPair,
+                                 message: "Monoband asks the band for a local pairing and goes on only if the band offers one. Keep the band awake and be ready to confirm on it.",
+                                 actions: [PixelDialogAction("Pair") {
+                                     model.pair(band.id, code: pairingCode)
+                                     understood = false
+                                 }])
             }
         }
     }
@@ -292,8 +303,8 @@ struct MacProgressLine: View {
     let text: String
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            ProgressView().controlSize(.small)
+        HStack(alignment: .top, spacing: 10) {
+            PixelSpinner()
             MacText(text)
         }
         .accessibilityElement(children: .combine)

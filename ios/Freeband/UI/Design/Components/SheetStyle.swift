@@ -13,17 +13,25 @@ enum FBSheetKind {
 }
 
 extension View {
-    /// Sheet chrome: raised background, radius 12 top corners, visible drag indicator.
+    /// Sheet chrome: raised background, square corners, a pixel grabber.
     /// Apply to the sheet's content.
     func fbSheet(_ kind: FBSheetKind) -> some View {
         presentationDetents(kind.detents)
-            .presentationCornerRadius(FBRadius.card)
+            .presentationCornerRadius(0)
             .presentationBackground(.raised)
-            .presentationDragIndicator(.visible)
+            .presentationDragIndicator(.hidden)
+            .overlay(alignment: .top) {
+                Rectangle()
+                    .fill(.hairlineStrong)
+                    .frame(width: 32, height: 4)
+                    .padding(.top, 8)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
     }
 
     /// Pins the screen's one primary action to the bottom safe area ("Save", "Send to band").
-    /// `secondary` pins a surface button instead, for actions that stop rather than commit
+    /// `secondary` pins a framed button instead, for actions that stop rather than commit
     /// (the Live sheet's "Stop").
     func fbPinnedPrimary(_ title: String, isEnabled: Bool = true, secondary: Bool = false,
                          background: Color = .raised, action: @escaping () -> Void) -> some View {
@@ -40,11 +48,12 @@ extension View {
                 .padding(.top, FBSpace.xs)
                 .padding(.bottom, FBSpace.xs)
                 .background(background)
+                .overlay(alignment: .top) { PixelDivider() }
         }
     }
 }
 
-/// Sheet title on the left in headline, close button on the right.
+/// Sheet title on the left in headline, close button on the right, a divider below.
 struct SheetHeader: View {
     let title: String
     /// Defaults to dismissing the sheet.
@@ -67,10 +76,12 @@ struct SheetHeader: View {
         .padding(.trailing, FBSpace.gutter - 7)
         .padding(.top, FBSpace.m)
         .padding(.bottom, FBSpace.xs)
+        .overlay(alignment: .bottom) { PixelDivider().padding(.horizontal, FBSpace.gutter) }
+        .padding(.bottom, FBSpace.xs)
     }
 }
 
-/// 30pt circle with an xmark, in a 44pt hit area.
+/// A framed square with a cross, in a 44pt hit area.
 struct CloseButton: View {
     let action: () -> Void
 
@@ -78,11 +89,10 @@ struct CloseButton: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: "xmark")
-                .font(.system(size: 12, weight: .semibold))
+            PixelIcon(.x, size: 16)
                 .foregroundStyle(.textSecondary)
                 .frame(width: diameter, height: diameter)
-                .background(.surface, in: Circle())
+                .pixelFrame(.control)
                 .frame(minWidth: FBSize.minTarget, minHeight: FBSize.minTarget)
                 .contentShape(Rectangle())
         }
@@ -103,6 +113,6 @@ struct CloseButton: View {
                 .buttonStyle(.fbPrimary)
                 .padding(FBSpace.gutter)
         }
-        .background(.raised, in: RoundedRectangle(cornerRadius: FBRadius.card))
+        .pixelFrame(.card, fill: .raised)
     }
 }

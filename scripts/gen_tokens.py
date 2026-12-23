@@ -178,6 +178,7 @@ def swift(tokens: dict) -> str:
     out.append(f"        static let regular = \"{font['regular']}\"")
     out.append(f"        static let medium = \"{font['medium']}\"")
     out.append(f"        static let semibold = \"{font['semibold']}\"")
+    out.append(f"        static let display = \"{font['display']}\"")
     out.append("    }")
 
     out.append("")

@@ -52,7 +52,7 @@ struct XiaomiBind {
         guard let status = bond.message(10)?.varints[1], status == 1 || status == 2 else { throw XiaomiError.confirmation }
 
         progress("Reading the band’s pairing mode…")
-        let start = try await request(MiBind.startCommand(userID: userID, deviceName: "Freeband"), id: 17)
+        let start = try await request(MiBind.startCommand(userID: userID, deviceName: "Monoband"), id: 17)
         guard let info = MiBind.bandInfo(start), let challenge = start.message(12)?.blobs[6], challenge.count == 16,
               let address = BandKey.address(info.mac), !info.model.isEmpty, !info.serialNumber.isEmpty else { throw XiaomiError.response }
         if let expectedAddress, address != BandKey.address(expectedAddress) { throw XiaomiError.wrongBand }
@@ -100,7 +100,7 @@ struct XiaomiBind {
         let result = try await service(.bind, ["bind_did": did, "bind_index": index, "bind_sign": Self.encode(signed)])
         guard XiaomiHealth.text(result["ret"]) == "1" else { throw XiaomiError.confirmation }
         progress("Waiting for the band to finish setup…")
-        let final = MiBind.resultCommand(encryptionKey: secret, userID: userID, deviceName: "Freeband")
+        let final = MiBind.resultCommand(encryptionKey: secret, userID: userID, deviceName: "Monoband")
         let done = try await request(final, id: 25)
         guard done.varints[3] == 0 else { throw XiaomiError.response }
         return info.mac

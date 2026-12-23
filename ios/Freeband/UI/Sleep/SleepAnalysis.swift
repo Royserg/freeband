@@ -25,14 +25,15 @@ struct SleepNeedCard: View {
                 .accessibilityElement(children: .combine)
                 GeometryReader { geo in
                     ZStack(alignment: .leading) {
-                        Capsule().fill(.hairline)
-                        Capsule().fill(Color.sleep).frame(width: geo.size.width * min(slept / max(need, 1), 1))
+                        Rectangle().fill(.hairline)
                         if naps > 0 {
-                            Capsule().fill(Color.sleep.opacity(0.4)).frame(width: geo.size.width * fraction)
+                            Rectangle().fill(PixelDither.half.paint()).frame(width: geo.size.width * fraction)
                         }
+                        Rectangle().fill(Color.sleep).frame(width: geo.size.width * min(slept / max(need, 1), 1))
                     }
+                    .clipShape(PixelRectangle.tiny)
                 }
-                .frame(height: 8)
+                .frame(height: 12)
                 .accessibilityHidden(true)
                 VStack(spacing: FBSpace.xs) {
                     FactRow(String(localized: "Needed"), FBFormat.duration(minutes: need))
@@ -87,19 +88,21 @@ struct NightHRVSection: View {
                     Chart {
                         RectangleMark(xStart: .value("Time", middle), xEnd: .value("Time", night.wakeTime),
                                       yStart: .value("ms", 0), yEnd: .value("ms", top))
-                            .foregroundStyle(Color.textPrimary.opacity(0.05))
+                            .foregroundStyle(PixelColor.faint)
                         ForEach(points) { p in
                             LineMark(x: .value("Time", p.date), y: .value("ms", p.rmssd))
                                 .foregroundStyle(Color.textTertiary)
-                                .lineStyle(StrokeStyle(lineWidth: 1))
+                                .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .square, lineJoin: .miter))
+                                .interpolationMethod(.stepCenter)
                             PointMark(x: .value("Time", p.date), y: .value("ms", p.rmssd))
-                                .foregroundStyle(Color.good)
-                                .symbolSize(18)
+                                .foregroundStyle(Color.textPrimary)
+                                .symbol(.square)
+                                .symbolSize(24)
                         }
                         if let value {
                             RuleMark(y: .value("Night", value))
                                 .foregroundStyle(Color.textSecondary)
-                                .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                                .lineStyle(StrokeStyle(lineWidth: 2, dash: [4, 4]))
                         }
                     }
                     .chartXScale(domain: night.bedTime ... night.wakeTime)

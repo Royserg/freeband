@@ -7,7 +7,6 @@ struct FreebandApp: App {
     @StateObject private var session = AppSession.shared
 
     init() {
-        FBAppearance.configureNavigationBars()
         // Created now, not with the first window: when iOS relaunches the app in the background for
         // the held session there is no window, and the Bluetooth manager must exist at launch
         // (docs/STAY-CONNECTED.md section 3).
@@ -37,7 +36,7 @@ struct FreebandApp: App {
 
 struct RootView: View {
     @AppStorage("onboarded") private var onboarded = false
-    @AppStorage(AppearanceSetting.storageKey) private var appearance = AppearanceSetting.system.rawValue
+    @AppStorage(AppearanceSetting.storageKey) private var appearance = AppearanceSetting.dark.rawValue
     @AppStorage("selectedBand") private var selectedBand = ""
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var link: BandLink
@@ -56,18 +55,19 @@ struct RootView: View {
                     if session.isDemo { DemoBanner() }
                     TabView(selection: $router.tab) {
                         TodayView()
-                            .tabItem { Label("Today", systemImage: "circle.dashed") }
+                            .toolbar(.hidden, for: .tabBar)
                             .tag(AppTab.today)
                         SleepView()
-                            .tabItem { Label("Sleep", systemImage: "moon") }
+                            .toolbar(.hidden, for: .tabBar)
                             .tag(AppTab.sleep)
                         TrendsView()
-                            .tabItem { Label("Trends", systemImage: "chart.xyaxis.line") }
+                            .toolbar(.hidden, for: .tabBar)
                             .tag(AppTab.trends)
                         BandView()
-                            .tabItem { Label("Band", systemImage: "rectangle.portrait") }
+                            .toolbar(.hidden, for: .tabBar)
                             .tag(AppTab.band)
                     }
+                    PixelTabBar()
                 }
                 .sheet(isPresented: $router.showsLive) {
                     if let band { LiveSheet(band: band) }

@@ -29,18 +29,19 @@ targets:
     info:
       path: Freeband/Info.plist
       properties:
-        CFBundleDisplayName: Freeband
-        UIAppFonts: [OpenSauceSans-Regular.otf, OpenSauceSans-Medium.otf, OpenSauceSans-SemiBold.otf]
+        CFBundleDisplayName: Monoband
+        CFBundleName: Monoband
+        UIAppFonts: [GeistPixel-Square.otf, GeistPixel-Grid.otf]
         CFBundleDevelopmentRegion: en
         CFBundleLocalizations: [en, tr]
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        NSBluetoothAlwaysUsageDescription: Freeband uses Bluetooth to talk directly to the band on your wrist.
-        NSCameraUsageDescription: Freeband uses the camera to identify your band from its setup QR code.
-        NSLocationWhenInUseUsageDescription: If you turn on Share location with the band, Freeband sends this phone's location to your band when the band asks for it. It goes nowhere else.
+        NSBluetoothAlwaysUsageDescription: Monoband uses Bluetooth to talk directly to the band on your wrist.
+        NSCameraUsageDescription: Monoband uses the camera to identify your band from its setup QR code.
+        NSLocationWhenInUseUsageDescription: If you turn on Share location with the band, Monoband sends this phone's location to your band when the band asks for it. It goes nowhere else.
         ITSAppUsesNonExemptEncryption: false
         LSApplicationCategoryType: public.app-category.healthcare-fitness
-        UILaunchScreen: {}
+        UILaunchScreen: {UIColorName: LaunchBackground}
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
@@ -52,7 +53,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.cobanov.freeband
-        PRODUCT_NAME: Freeband
+        PRODUCT_NAME: Monoband
+        PRODUCT_MODULE_NAME: Freeband
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ENABLE_USER_SCRIPT_SANDBOXING: YES

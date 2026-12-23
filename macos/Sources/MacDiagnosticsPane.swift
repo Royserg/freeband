@@ -10,13 +10,13 @@ struct MacDiagnosticsPane: View {
 
     var body: some View {
         let lines = model.diagnostics(for: band.id)
-        MacCard(title: "State", systemImage: "stethoscope",
+        MacCard(title: "State", icon: .info,
                 note: "Counts, codes, the model and the firmware. No identifier, name, key, packet or log line is in this text.") {
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
                     Text(line)
-                        .font(.fb(MacType.subhead))
-                        .foregroundStyle(MacColor.textBody)
+                        .font(.pixel(MacType.subhead))
+                        .foregroundStyle(PixelColor.body)
                         .textSelection(.enabled)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -30,14 +30,14 @@ struct MacDiagnosticsPane: View {
                 .buttonStyle(.macSecondary)
                 if copied {
                     Text("Copied")
-                        .font(.fb(MacType.caption))
-                        .foregroundStyle(MacColor.textSecondary)
+                        .font(.pixel(MacType.caption))
+                        .foregroundStyle(PixelColor.dim)
                 }
             }
         }
         .onChange(of: lines) { copied = false }
-        MacCard(title: "Where things are kept", systemImage: "internaldrive",
-                note: "All of it on this Mac. Freeband for Mac makes no network connection.") {
+        MacCard(title: "Where things are kept", icon: .hardDrive,
+                note: "All of it on this Mac. Monoband for Mac makes no network connection.") {
             MacText("Keys: the login Keychain, one entry for each band.")
             MacText("History: Library/Application Support/Freeband/History.store in your home folder. Export in History writes a JSON file where you choose.")
             MacText("The list of bands, their names and the identity this Mac uses in a pairing: this app's preferences.")

@@ -14,11 +14,11 @@ struct MetricDelta: Equatable, Sendable {
         self.text = text
     }
 
-    var symbol: String {
+    var symbol: PixelSymbol {
         switch direction {
-        case .up: "arrow.up.right"
-        case .down: "arrow.down.right"
-        case .flat: "arrow.right"
+        case .up: .arrowUpRight
+        case .down: .arrowDownRight
+        case .flat: .arrowRight
         }
     }
 
@@ -110,13 +110,12 @@ struct MetricRow: View {
 
     @ViewBuilder private var deltaView: some View {
         if let delta, value != nil {
-            Text("\(Image(systemName: delta.symbol)) \(delta.text)")
+            Text("\(delta.symbol.image(size: 12)) \(delta.text)")
                 .textStyle(.subhead)
-                .imageScale(.small)
                 .monospacedDigit()
                 .foregroundStyle(.textSecondary)
-            .lineLimit(1)
-            .fixedSize()
+                .lineLimit(1)
+                .fixedSize()
         } else {
             Color.clear.frame(width: 1, height: 1)
         }
@@ -124,8 +123,7 @@ struct MetricRow: View {
 
     @ViewBuilder private var chevron: some View {
         if showsChevron {
-            Image(systemName: "chevron.right")
-                .font(.system(size: 13, weight: .medium))
+            PixelIcon(.chevronRight, size: 12)
                 .foregroundStyle(.textTertiary)
         }
     }

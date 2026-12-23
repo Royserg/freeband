@@ -12,7 +12,7 @@ struct FindBandIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
         guard let model = AppModel.shared, let band = model.selectedBand() else {
-            return .result(dialog: "There's no band in Freeband yet.")
+            return .result(dialog: "There's no band in Monoband yet.")
         }
         guard band.supportsFind else { return .result(dialog: "\(band.shortName) can't vibrate on request.") }
         model.findBand(band, start: true)
@@ -22,7 +22,7 @@ struct FindBandIntent: AppIntent {
 
 struct SendToBandIntent: AppIntent {
     static var title: LocalizedStringResource = "Send a notification to the band"
-    static var description = IntentDescription("Shows a notification from Freeband on the band.")
+    static var description = IntentDescription("Shows a notification from Monoband on the band.")
     static var openAppWhenRun = true
 
     @Parameter(title: "Message")
@@ -31,9 +31,9 @@ struct SendToBandIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
         guard let model = AppModel.shared, let band = model.selectedBand() else {
-            return .result(dialog: "There's no band in Freeband yet.")
+            return .result(dialog: "There's no band in Monoband yet.")
         }
-        model.notify(band, title: "Freeband", body: message)
+        model.notify(band, title: "Monoband", body: message)
         return .result(dialog: "Sending the notification to your band.")
     }
 }
@@ -46,7 +46,7 @@ struct SyncBandIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
         guard let model = AppModel.shared, let band = model.selectedBand() else {
-            return .result(dialog: "There's no band in Freeband yet.")
+            return .result(dialog: "There's no band in Monoband yet.")
         }
         model.start(band, .sync)
         return .result(dialog: "Syncing.")

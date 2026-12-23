@@ -78,7 +78,7 @@ struct MiWatchFace: Sendable {
         var message: String {
             switch self {
             case .file(let reason):
-                return String(localized: "This watch face file can't be used (\(reason)). Update Freeband and try again.")
+                return String(localized: "This watch face file can't be used (\(reason)). Update Monoband and try again.")
             case .unreadable(let answer):
                 return String(localized: "The band's answer was not understood (\(answer)). Try again.")
             case .refused(let answer, let status):
@@ -100,9 +100,9 @@ struct MiWatchFace: Sendable {
             case .notReady(let status):
                 return String(localized: "The band is not ready for the watch face (status \(Int(clamping: status))). Try again.")
             case .interrupted:
-                return String(localized: "The band kept part of an earlier transfer, and Freeband can't continue one. Restart the band and try again.")
+                return String(localized: "The band kept part of an earlier transfer, and Monoband can't continue one. Restart the band and try again.")
             case .transferMode:
-                return String(localized: "The band asked for a transfer mode Freeband doesn't have.")
+                return String(localized: "The band asked for a transfer mode Monoband doesn't have.")
             case .invalidFile:
                 return String(localized: "The band received the watch face and rejected it as not valid.")
             case .installFailed:

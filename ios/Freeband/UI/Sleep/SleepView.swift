@@ -14,12 +14,12 @@ struct SleepView: View {
                     }
                 } else {
                     ScrollView {
-                        EmptyState(systemImage: "moon", title: String(localized: "No band yet"),
+                        EmptyState(icon: .moon, title: String(localized: "No band yet"),
                                    message: String(localized: "Add your band to see your nights."))
                             .padding(.horizontal, FBSpace.gutter)
                     }
                     .fbScreen()
-                    .navigationTitle(String(localized: "Sleep"))
+                    .pixelNavigationBar(String(localized: "Sleep"), large: true)
                 }
             }
             .routeDestinations()
@@ -35,7 +35,8 @@ struct SleepNightScreen: View {
     let initialDay: DayKey?
 
     @State private var selected: DayKey?
-    @ScaledMetric(relativeTo: .body) private var chevronSize: CGFloat = 17
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    private var arrowSize: CGFloat { dynamicTypeSize.isAccessibilitySize ? 40 : 30 }
 
     private var nights: [DayKey] { history.nights }
     private var day: DayKey? { selected ?? initialDay ?? nights.last }
@@ -47,7 +48,7 @@ struct SleepNightScreen: View {
                 if let day, let night = history.mainSleep(day) {
                     content(day: day, night: night)
                 } else {
-                    EmptyState(systemImage: "moon", title: String(localized: "No nights yet"),
+                    EmptyState(icon: .moon, title: String(localized: "No nights yet"),
                                message: String(localized: "Wear the band to sleep and sync in the morning. The band stages the night itself."))
                 }
             }
@@ -57,8 +58,7 @@ struct SleepNightScreen: View {
         .debugScroll(proxy)
         }
         .fbScreen()
-        .navigationTitle(String(localized: "Sleep"))
-        .navigationBarTitleDisplayMode(.large)
+        .pixelNavigationBar(String(localized: "Sleep"), large: true)
     }
 
     private func step(_ by: Int) {
@@ -78,8 +78,10 @@ struct SleepNightScreen: View {
                     .textStyle(.subhead)
                     .foregroundStyle(.textSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                pager("chevron.left", String(localized: "Previous night"), enabled: index > 0) { step(-1) }
-                pager("chevron.right", String(localized: "Next night"), enabled: index < nights.count - 1) { step(1) }
+                PixelArrowButton(direction: .back, label: String(localized: "Previous night"), size: arrowSize) { step(-1) }
+                    .disabled(index <= 0)
+                PixelArrowButton(direction: .forward, label: String(localized: "Next night"), size: arrowSize) { step(1) }
+                    .disabled(index >= nights.count - 1)
             }
         }
         let asleep = metrics?.totalSleepMinutes ?? Double(night.totalSleepMinutes ?? 0)
@@ -201,19 +203,6 @@ struct SleepNightScreen: View {
         }
     }
 
-    private func pager(_ symbol: String, _ label: String, enabled: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: min(chevronSize, 28)))
-                .foregroundStyle(enabled ? Color.textPrimary : Color.textTertiary)
-                .frame(width: FBSize.minTarget, height: FBSize.minTarget)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(!enabled)
-        .accessibilityLabel(label)
-    }
-
     private func spanLine(night: SleepRecord, metrics: SleepMetrics?) -> String {
         var parts = [FBFormat.span(night.bedTime, night.wakeTime)]
         if let efficiency = metrics?.efficiency {
@@ -258,7 +247,7 @@ extension SleepRecord {
     }
 }
 
-/// A night's series as a thin line; bed and wake label the ends.
+/// A night's series as a stepped line; bed and wake label the ends.
 struct NightLineChart: View {
     let points: [NightPoint]
     let tint: Color
@@ -271,8 +260,8 @@ struct NightLineChart: View {
         Chart(points) { p in
             LineMark(x: .value(String(localized: "Time"), p.date), y: .value(label, p.value))
                 .foregroundStyle(tint)
-                .lineStyle(StrokeStyle(lineWidth: FBStroke.chartLine))
-                .interpolationMethod(.monotone)
+                .lineStyle(StrokeStyle(lineWidth: FBStroke.chartLine, lineCap: .square, lineJoin: .miter))
+                .interpolationMethod(.stepCenter)
         }
         .chartYScale(domain: lo...hi)
         .chartXAxis {

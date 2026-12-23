@@ -18,27 +18,28 @@ struct ScoreDetailView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: FBSpace.l) {
-                VStack(alignment: .leading, spacing: FBSpace.m) {
+                VStack(alignment: .leading, spacing: FBSpace.xs) {
                     Text(FBFormat.dayTitle(day.noon))
                         .textStyle(.subhead)
                         .foregroundStyle(.textSecondary)
-                    HStack {
-                        Spacer(minLength: 0)
-                        ScoreArc(kind: kind, value: value, style: .detail)
-                        Spacer(minLength: 0)
-                    }
-                    Text(ScoreExplainer.sentence(kind, result: result, value: value))
-                        .textStyle(.body)
-                        .foregroundStyle(.textBody)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if let confidence = history.confidence(kind, day), value != nil, confidence.level < .high {
-                        Label {
-                            Text(confidence.level.title)
-                        } icon: {
-                            Image(systemName: "circle.lefthalf.filled").font(.system(size: 11))
+                    Card(padding: FBSpace.m) {
+                        VStack(alignment: .leading, spacing: FBSpace.m) {
+                            ScoreArc(kind: kind, value: value, style: .detail)
+                                .frame(maxWidth: .infinity)
+                            PixelDivider()
+                            Text(ScoreExplainer.sentence(kind, result: result, value: value))
+                                .textStyle(.body)
+                                .foregroundStyle(.textBody)
+                                .fixedSize(horizontal: false, vertical: true)
+                            if let confidence = history.confidence(kind, day), value != nil, confidence.level < .high {
+                                HStack(spacing: FBSpace.xs) {
+                                    PixelIcon(.contrast, size: 12)
+                                    Text(confidence.level.title)
+                                }
+                                .textStyle(.subhead)
+                                .foregroundStyle(.textSecondary)
+                            }
                         }
-                        .textStyle(.subhead)
-                        .foregroundStyle(.textSecondary)
                     }
                 }
 
@@ -67,17 +68,17 @@ struct ScoreDetailView: View {
 
                 ListCard {
                     NavigationLink(value: Route.scoreMethod(kind, day: day.index)) {
-                        ListRow(title: String(localized: "How it's calculated"), systemImage: "function", showsDivider: false)
+                        ListRow(title: String(localized: "How it's calculated"), icon: .gauge, showsDivider: false)
                     }
                     .buttonStyle(.fbRow)
                 }
             }
             .padding(.horizontal, FBSpace.gutter)
+            .padding(.top, FBSpace.xs)
             .padding(.bottom, FBSpace.xl)
         }
         .fbScreen()
-        .navigationTitle(kind.name)
-        .navigationBarTitleDisplayMode(.large)
+        .pixelNavigationBar(kind.name, large: true)
     }
 
     // MARK: contributors
@@ -166,7 +167,7 @@ struct HourlyLoadChart: View {
         Chart(hours) { h in
             BarMark(x: .value(String(localized: "Hour"), h.hour), y: .value(String(localized: "Load"), h.load), width: .ratio(0.7))
                 .foregroundStyle(.activity)
-                .clipShape(RoundedRectangle(cornerRadius: FBRadius.chart))
+                .cornerRadius(0)
         }
         .chartXScale(domain: -0.5...23.5)
         .chartXAxis {
@@ -183,7 +184,7 @@ struct HourlyLoadChart: View {
         }
         .chartYAxis(.hidden)
         .chartPlotStyle { plot in
-            plot.overlay(alignment: .bottom) { Rectangle().fill(.hairlineStrong).frame(height: FBStroke.hairline) }
+            plot.overlay(alignment: .bottom) { PixelDivider(color: PixelColor.line) }
         }
         .frame(height: 96)
         .accessibilityLabel(Text("Load by hour"))

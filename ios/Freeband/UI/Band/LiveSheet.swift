@@ -61,14 +61,14 @@ struct LiveSheet: View {
                             Chart(points) { p in
                                 LineMark(x: .value(String(localized: "Time"), p.date), y: .value(String(localized: "Heart rate"), p.value))
                                     .foregroundStyle(.heart)
-                                    .lineStyle(StrokeStyle(lineWidth: FBStroke.chartLine))
-                                    .interpolationMethod(.monotone)
+                                    .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .square, lineJoin: .miter))
+                                    .interpolationMethod(.stepCenter)
                             }
                             .chartXScale(domain: window)
                             .chartXAxis(.hidden)
                             .chartYAxis {
                                 AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { value in
-                                    AxisGridLine(stroke: StrokeStyle(lineWidth: FBStroke.hairline)).foregroundStyle(.hairline)
+                                    AxisGridLine(stroke: StrokeStyle(lineWidth: 2, dash: [2, 4])).foregroundStyle(.hairline)
                                     AxisValueLabel {
                                         if let v = value.as(Double.self) {
                                             Text(FBFormat.number(v)).font(.fb(.caption)).foregroundStyle(.textSecondary)
@@ -130,7 +130,7 @@ struct LiveSheet: View {
         let values = points.map(\.value)
         let average = values.isEmpty ? nil : values.reduce(0, +) / Double(values.count)
         return VStack(alignment: .leading, spacing: FBSpace.s) {
-            HStack(alignment: .top, spacing: 0) {
+            HStack(alignment: .top, spacing: FBSpace.xs) {
                 stat(String(localized: "Min"), values.min())
                 stat(String(localized: "Avg"), average)
                 stat(String(localized: "Max"), values.max())
@@ -156,6 +156,8 @@ struct LiveSheet: View {
                 .foregroundStyle(.textPrimary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(FBSpace.s)
+        .pixelFrame(.control)
         .accessibilityElement(children: .combine)
     }
 }

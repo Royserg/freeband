@@ -1,25 +1,33 @@
 import SwiftUI
 
-/// A 270° arc open at the bottom: starts at 135° (lower left) and sweeps clockwise to 45°.
-/// The same shape is the app icon.
-struct ArcShape: InsettableShape {
-    var insetAmount: CGFloat = 0
+/// A 270° arc open at the bottom, as square blocks: it starts at 135° (lower left) and sweeps
+/// clockwise to 45°. `fraction` of the blocks are drawn, from the start.
+struct ArcShape: Shape {
+    /// The side of one block, which is also the width of the ring.
+    var block: CGFloat
+    var fraction: Double = 1
 
     static let startAngle = Angle.degrees(135)
     static let sweep = 270.0
 
-    func path(in rect: CGRect) -> Path {
-        let radius = min(rect.width, rect.height) / 2 - insetAmount
-        var path = Path()
-        path.addArc(center: CGPoint(x: rect.midX, y: rect.midY), radius: max(0, radius),
-                    startAngle: Self.startAngle, endAngle: .degrees(Self.startAngle.degrees + Self.sweep), clockwise: false)
-        return path
+    var animatableData: Double {
+        get { fraction }
+        set { fraction = newValue }
     }
 
-    func inset(by amount: CGFloat) -> ArcShape {
-        var arc = self
-        arc.insetAmount += amount
-        return arc
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let radius = (min(rect.width, rect.height) - block) / 2
+        guard radius > 0, block > 0, fraction > 0 else { return path }
+        // Far enough apart that two blocks never touch on the diagonals.
+        let count = Int(radius * Self.sweep * .pi / 180 / (block * 1.45)) + 1
+        let drawn = min(count, max(1, Int((fraction * Double(count)).rounded())))
+        for index in 0 ..< drawn {
+            let centre = Self.point(at: Double(index) / Double(max(count - 1, 1)), in: rect, inset: block / 2)
+            path.addRect(CGRect(x: (centre.x - block / 2).rounded(), y: (centre.y - block / 2).rounded(),
+                                width: block, height: block))
+        }
+        return path
     }
 
     /// The point on the arc's centre line at `fraction` (0...1) of the sweep.
@@ -30,18 +38,18 @@ struct ArcShape: InsettableShape {
     }
 }
 
-/// A score as an open gauge: 1pt track with notches at the band thresholds, the value arc in
-/// its band colour (Strain: activity), the number inside and the band word in the gap.
-/// No value draws the track only, with "–".
+/// A score as an open gauge: dim blocks, lit up to the value in its band grey (Strain: ink),
+/// a pixel inside the ring at each band threshold, the number inside and the band word in the gap.
+/// No value draws the dim blocks only, with "–".
 struct ScoreArc: View {
     enum Style {
-        /// 104pt, 3pt stroke, figureM: the Home triad.
+        /// 104pt, 8pt blocks, figureM: the Home triad.
         case home
-        /// 200pt, 4pt stroke, figureXL with the word in the gap: score detail.
+        /// 200pt, 12pt blocks, figureXL with the word in the gap: score detail.
         case detail
-        /// 64pt, 6pt stroke, figureS: the Sleep and Strain cards on Home.
+        /// 64pt, 6pt blocks, figureS: the Sleep and Strain cards on Home.
         case compact
-        /// 148pt, 12pt stroke, figureL: the Recovery card on Home.
+        /// 148pt, 12pt blocks, figureL: the Recovery card on Home.
         case hero
     }
 
@@ -57,7 +65,6 @@ struct ScoreArc: View {
     @ScaledMetric(relativeTo: .title2) private var heroDiameter: CGFloat = 148
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
-    @Environment(\.legibilityWeight) private var legibilityWeight
     @State private var revealed = false
 
     private var diameter: CGFloat {
@@ -91,21 +98,13 @@ struct ScoreArc: View {
 
     var body: some View {
         ZStack {
-            // The ring: a track in the score's own colour, the value over it with round ends,
-            // and the band thresholds cut out of both.
-            ZStack {
-                ArcShape()
-                    .inset(by: stroke / 2)
-                    .stroke(band.map { $0.color.opacity(0.2) } ?? Color.hairlineStrong, style: StrokeStyle(lineWidth: stroke, lineCap: .round))
-                if let fraction, let band, fraction > 0 {
-                    ArcShape()
-                        .inset(by: stroke / 2)
-                        .trim(from: 0, to: revealed ? fraction : 0)
-                        .stroke(band.color, style: StrokeStyle(lineWidth: stroke, lineCap: .round))
-                }
-                notches.blendMode(.destinationOut)
+            ArcShape(block: stroke)
+                .fill(.hairline)
+            if let fraction, let band {
+                ArcShape(block: stroke, fraction: revealed ? fraction : 0)
+                    .fill(band.color)
             }
-            .compositingGroup()
+            thresholdMarks
             number
             if wordVisible { gapWord }
         }
@@ -117,19 +116,15 @@ struct ScoreArc: View {
         .accessibilityValue(Self.accessibilityValue(kind: kind, value: value, locale: locale))
     }
 
-    private var notches: some View {
+    private var thresholdMarks: some View {
         Canvas { context, size in
             let rect = CGRect(origin: .zero, size: size)
-            let half = stroke / 2 + 2
+            let side = FBStroke.notch
             for threshold in kind.thresholds {
-                let f = threshold / kind.maximum
-                let angle = (ArcShape.startAngle.degrees + ArcShape.sweep * f) * .pi / 180
-                let r = min(size.width, size.height) / 2 - stroke / 2
-                let c = CGPoint(x: rect.midX, y: rect.midY)
-                var tick = Path()
-                tick.move(to: CGPoint(x: c.x + (r - half) * cos(angle), y: c.y + (r - half) * sin(angle)))
-                tick.addLine(to: CGPoint(x: c.x + (r + half) * cos(angle), y: c.y + (r + half) * sin(angle)))
-                context.stroke(tick, with: .color(.black), style: StrokeStyle(lineWidth: FBStroke.notch, lineCap: .butt))
+                let centre = ArcShape.point(at: threshold / kind.maximum, in: rect, inset: stroke + side * 2)
+                context.fill(Path(CGRect(x: (centre.x - side / 2).rounded(), y: (centre.y - side / 2).rounded(),
+                                         width: side, height: side)),
+                             with: .color(.textSecondary))
             }
         }
         .accessibilityHidden(true)
@@ -149,7 +144,7 @@ struct ScoreArc: View {
         return Group {
             if style == .compact {
                 // The compact arc sits beside its scaled name and word; its number follows the arc.
-                text.font(FBTextStyle.figureS.fixedFont(size: diameter * 0.28, bold: legibilityWeight == .bold))
+                text.font(FBTextStyle.figureS.fixedFont(size: diameter * 0.28))
             } else {
                 text.textStyle(numberStyle)
             }

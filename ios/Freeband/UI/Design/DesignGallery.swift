@@ -2,7 +2,7 @@
 import SwiftUI
 import UIKit
 
-/// Every v3 token and component with realistic sample data, including empty and no-data
+/// Every token and component with realistic sample data, including empty and no-data
 /// states. DEBUG only: launch with `-freeband-gallery`; add `-freeband-gallery-section <id>`
 /// to open scrolled to a section (ids below, e.g. `scores`, `trends`),
 /// `-freeband-gallery-only` to render just that section (screenshots at large text sizes),
@@ -19,6 +19,7 @@ struct DesignGallery: View {
         ("type", "Type"),
         ("layout", "Spacing and radius"),
         ("controls", "Buttons and controls"),
+        ("kit", "Pixel kit"),
         ("scores", "Scores"),
         ("status", "Status and context"),
         ("rows", "Rows and lists"),
@@ -78,6 +79,10 @@ private struct GalleryContent: View {
     @State private var dnd = true
     @State private var smartWake = true
     @State private var sheet: FBSheetKind?
+    @State private var stayConnected = true
+    @State private var interval = "Smart"
+    @State private var bandName = "Band 10 Pro"
+    @State private var dialog = false
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -88,6 +93,7 @@ private struct GalleryContent: View {
                     section("type") { TypeSection() }
                     section("layout") { LayoutSection() }
                     section("controls") { controls }
+                    section("kit") { kit }
                     section("scores") { scores }
                     section("status") { status }
                     section("rows") { rows }
@@ -120,10 +126,10 @@ private struct GalleryContent: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: FBSpace.xs) {
-            Text("Freeband v3")
+            Text("Monoband v4")
                 .textStyle(.title)
                 .foregroundStyle(.textPrimary)
-            Text("Tesla language: one focal object, two weights, blue only to commit.")
+            Text("Black and white pixel art: pixel frames, one pixel font, inverted to commit.")
                 .textStyle(.body)
                 .foregroundStyle(.textSecondary)
             Text(environmentSummary)
@@ -177,7 +183,7 @@ private struct GalleryContent: View {
     private var controls: some View {
         VStack(alignment: .leading, spacing: FBSpace.m) {
             VStack(alignment: .leading, spacing: FBSpace.xs) {
-                label("Primary · the only blue")
+                label("Primary · inverted, raised")
                 Button("Save") {}.buttonStyle(.fbPrimary)
                 Button("Send to band") {}.buttonStyle(.fbPrimary).disabled(true)
             }
@@ -198,14 +204,52 @@ private struct GalleryContent: View {
                 }
             }
             VStack(alignment: .leading, spacing: FBSpace.xs) {
-                label("Quick actions · on state inverts, never blue")
+                label("Quick actions · on state inverts")
                 QuickActionRow {
-                    QuickActionButton(title: "Sync", systemImage: "arrow.triangle.2.circlepath", isBusy: true) {}
-                    QuickActionButton(title: "Live HR", systemImage: "heart") {}
-                    QuickActionButton(title: "Find", systemImage: "dot.radiowaves.left.and.right") {}
-                    QuickActionButton(title: "Do Not Disturb", systemImage: "moon", isOn: dnd) { dnd.toggle() }
+                    QuickActionButton(title: "Sync", icon: .refreshCw, isBusy: true) {}
+                    QuickActionButton(title: "Live HR", icon: .heart) {}
+                    QuickActionButton(title: "Find", icon: .vibrate) {}
+                    QuickActionButton(title: "Do Not Disturb", icon: .moon, isOn: dnd) { dnd.toggle() }
                 }
             }
+        }
+    }
+
+    private var kit: some View {
+        VStack(alignment: .leading, spacing: FBSpace.m) {
+            Card {
+                VStack(alignment: .leading, spacing: FBSpace.xs) {
+                    Toggle("Stay connected", isOn: $stayConnected).toggleStyle(.pixel)
+                    PixelDivider()
+                    PixelSelect(title: "Measure every", selection: $interval,
+                                options: ["Off", "Smart", "1 min", "10 min", "30 min"]) { $0 }
+                    PixelDivider(dashed: true)
+                }
+            }
+            TextField("Band name", text: $bandName).pixelField()
+            HStack(spacing: FBSpace.m) {
+                PixelSpinner(size: 24)
+                PixelProgressBar(value: 0.6)
+            }
+            Button("Show dialog") { dialog = true }
+                .buttonStyle(.fbSecondary)
+                .pixelDialog("Forget this band", isPresented: $dialog, message: "You can add it again later.",
+                             actions: [PixelDialogAction("Forget", role: .destructive) {}])
+            label("Icons")
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 32), spacing: FBSpace.s)], spacing: FBSpace.s) {
+                ForEach(PixelSymbol.allCases, id: \.self) { symbol in
+                    PixelIcon(symbol, size: 24)
+                        .foregroundStyle(.textPrimary)
+                        .accessibilityLabel(symbol.rawValue)
+                }
+            }
+            label("Dither")
+            HStack(spacing: FBSpace.xs) {
+                ForEach(PixelDither.allCases, id: \.self) { dither in
+                    Rectangle().fill(dither.paint()).frame(height: 32)
+                }
+            }
+            .foregroundStyle(.textPrimary)
         }
     }
 
@@ -297,11 +341,11 @@ private struct GalleryContent: View {
                 }
             }
             ListCard {
-                ListRow(title: "Alarms", value: "2 on", systemImage: "alarm")
-                ListRow(title: "Health monitoring", value: "Smart", systemImage: "heart")
-                ListRow(title: "Sleep schedule", value: "23:30–07:00", systemImage: "moon")
-                ListRow(title: "Display & Do Not Disturb", systemImage: "rectangle.portrait")
-                ListRow(title: "About this band", value: "2.1.7", systemImage: "info.circle", showsDivider: false)
+                ListRow(title: "Alarms", value: "2 on", icon: .alarmClock)
+                ListRow(title: "Health monitoring", value: "Smart", icon: .heart)
+                ListRow(title: "Sleep schedule", value: "23:30–07:00", icon: .moon)
+                ListRow(title: "Display & Do Not Disturb", icon: .watch)
+                ListRow(title: "About this band", value: "2.1.7", icon: .info, showsDivider: false)
             }
             ListCard {
                 ListRow(title: "06:45", subtitle: "Weekdays · Smart wake", accessory: .toggle($smartWake))
@@ -394,10 +438,10 @@ private struct GalleryContent: View {
             }
             ContextCard.charging(battery: 82, minutesToFull: 40)
             QuickActionRow {
-                QuickActionButton(title: "Sync", systemImage: "arrow.triangle.2.circlepath") {}
-                QuickActionButton(title: "Find", systemImage: "dot.radiowaves.left.and.right") {}
-                QuickActionButton(title: "Notify", systemImage: "envelope") {}
-                QuickActionButton(title: "Do Not Disturb", systemImage: "moon", isOn: false) {}
+                QuickActionButton(title: "Sync", icon: .refreshCw) {}
+                QuickActionButton(title: "Find", icon: .vibrate) {}
+                QuickActionButton(title: "Notify", icon: .send) {}
+                QuickActionButton(title: "Do Not Disturb", icon: .moon, isOn: false) {}
             }
             label("Light and dark frames, live screen")
             HStack(spacing: FBSpace.l) {
@@ -405,11 +449,11 @@ private struct GalleryContent: View {
                 BandRender(model: .band10Pro, state: .init(time: DesignSamples.now, battery: 9), height: 150)
                     .environment(\.colorScheme, .light)
                     .padding(FBSpace.s)
-                    .background(Color(hex: FBTokenTable.Colors.canvas.light), in: RoundedRectangle(cornerRadius: FBRadius.card))
+                    .background(Color(hex: FBTokenTable.Colors.canvas.light), in: PixelRectangle.card)
                 BandRender(model: .band10Pro, state: .init(time: DesignSamples.now, battery: 9), height: 150)
                     .environment(\.colorScheme, .dark)
                     .padding(FBSpace.s)
-                    .background(Color(hex: FBTokenTable.Colors.canvas.dark), in: RoundedRectangle(cornerRadius: FBRadius.card))
+                    .background(Color(hex: FBTokenTable.Colors.canvas.dark), in: PixelRectangle.card)
                 Spacer(minLength: 0)
             }
         }
@@ -417,16 +461,16 @@ private struct GalleryContent: View {
 
     private var empty: some View {
         VStack(alignment: .leading, spacing: FBSpace.m) {
-            EmptyState(systemImage: "antenna.radiowaves.left.and.right", title: "Add your band",
-                       message: "Freeband reads the band directly. No account, nothing leaves this phone.",
+            EmptyState(icon: .radioTower, title: "Add your band",
+                       message: "Monoband reads the band directly. No account, nothing leaves this phone.",
                        actionTitle: "Add band") {}
-            EmptyState(systemImage: "moon", title: "No sleep yet",
+            EmptyState(icon: .moon, title: "No sleep yet",
                        message: "Wear the band tonight. Your first night shows here after the morning sync.")
-            EmptyState(systemImage: "chart.line.uptrend.xyaxis", title: "Calibrating · 2 of 3 nights",
+            EmptyState(icon: .chartLine, title: "Calibrating · 2 of 3 nights",
                        message: "Recovery needs three nights to learn your usual.")
             label("Sheet anatomy")
             VStack(alignment: .leading, spacing: 0) {
-                Capsule().fill(.hairlineStrong).frame(width: 36, height: 5).frame(maxWidth: .infinity).padding(.top, 6)
+                PixelRectangle.full.fill(.hairlineStrong).frame(width: 36, height: 4).frame(maxWidth: .infinity).padding(.top, 6)
                 SheetHeader(title: "New alarm") {}
                 Text("Smart wake wakes you in light sleep, up to 30 minutes early.")
                     .textStyle(.body)
@@ -438,9 +482,7 @@ private struct GalleryContent: View {
                     .buttonStyle(.fbPrimary)
                     .padding(FBSpace.gutter)
             }
-            .background(.raised, in: RoundedRectangle(cornerRadius: FBRadius.card))
-            // In a real sheet the dimmed backdrop draws this edge.
-            .overlay(RoundedRectangle(cornerRadius: FBRadius.card).stroke(.hairline, lineWidth: FBStroke.hairline))
+            .pixelFrame(.card, fill: .raised)
             adaptiveStack {
                 Button("Action sheet") { sheet = .action }.buttonStyle(.fbSecondary)
                 Button("Live sheet") { sheet = .live }.buttonStyle(.fbSecondary)
@@ -525,10 +567,9 @@ private struct ColoursSection: View {
 
     private func swatch(_ entry: FBTokenTable.ColorEntry) -> some View {
         VStack(alignment: .leading, spacing: FBSpace.xxs) {
-            RoundedRectangle(cornerRadius: FBRadius.control)
-                .fill(Color(uiColor: UIColor(token: entry)))
+            Color(uiColor: UIColor(token: entry))
                 .frame(height: 40)
-                .overlay(RoundedRectangle(cornerRadius: FBRadius.control).stroke(.hairline, lineWidth: FBStroke.hairline))
+                .pixelFrame(.control, fill: nil)
             Text(entry.name)
                 .textStyle(.caption)
                 .foregroundStyle(.textPrimary)
@@ -619,11 +660,11 @@ private struct LayoutSection: View {
             }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 88), spacing: FBSpace.s, alignment: .leading)], alignment: .leading,
                       spacing: FBSpace.s) {
-                ForEach([("chart 0", FBRadius.chart), ("control 4", FBRadius.control), ("card 12", FBRadius.card)], id: \.0) { name, radius in
+                ForEach([("chart 0", FBRadius.chart), ("control 4", FBRadius.control), ("card 8", FBRadius.card)], id: \.0) { name, radius in
                     VStack(spacing: FBSpace.xxs) {
-                        RoundedRectangle(cornerRadius: radius, style: .continuous)
-                            .fill(.surface)
+                        Color.clear
                             .frame(width: 72, height: 48)
+                            .pixelFrame(PixelRectangle(radius: radius))
                         Text(name).textStyle(.caption).foregroundStyle(.textSecondary)
                     }
                 }

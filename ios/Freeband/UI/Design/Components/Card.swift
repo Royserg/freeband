@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// The one container: surface tone, radius 20, 16pt padding, and a hairline edge that keeps the
-/// card's shape on the dark canvas. No shadow.
+/// The one container: surface tone, pixel corners, a 1-cell frame and 16pt padding. No shadow.
 struct Card<Content: View>: View {
     var padding: CGFloat = FBSpace.cardPadding
     @ViewBuilder var content: Content
@@ -17,8 +16,7 @@ struct Card<Content: View>: View {
 extension View {
     /// Wraps a view in the card surface without padding (list cards, charts that bleed).
     func fbCardBackground() -> some View {
-        background(.surface, in: RoundedRectangle(cornerRadius: FBRadius.card, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: FBRadius.card, style: .continuous).strokeBorder(.hairline, lineWidth: FBStroke.hairline))
+        pixelFrame(.card)
     }
 }
 

@@ -34,7 +34,7 @@ struct SettingsView: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \Band.addedAt) private var bands: [Band]
     @Query private var hooks: [Webhook]
-    @AppStorage(AppearanceSetting.storageKey) private var appearance = AppearanceSetting.system.rawValue
+    @AppStorage(AppearanceSetting.storageKey) private var appearance = AppearanceSetting.dark.rawValue
     @State private var share: ShareItem?
     @State private var exportError: String?
 
@@ -44,37 +44,37 @@ struct SettingsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: FBSpace.l) {
                 ListCard {
-                    link(.bands, String(localized: "Bands"), value: FBFormat.number(bands.count), icon: "rectangle.portrait")
-                    link(.profile, String(localized: "Profile"), value: profileSummary, icon: "person", last: true)
+                    link(.bands, String(localized: "Bands"), value: FBFormat.number(bands.count), icon: .watch)
+                    link(.profile, String(localized: "Profile"), value: profileSummary, icon: .user, last: true)
                 }
 
                 section(String(localized: "Integrations")) {
                     ListCard {
-                        link(.webhooks, String(localized: "Webhooks"), value: webhookSummary, icon: "arrow.up.forward.app")
-                        link(.shortcuts, String(localized: "Shortcuts & Siri"), icon: "square.2.layers.3d", last: true)
+                        link(.webhooks, String(localized: "Webhooks"), value: webhookSummary, icon: .webhook)
+                        link(.shortcuts, String(localized: "Shortcuts & Siri"), icon: .layers, last: true)
                     }
                 }
 
                 section(String(localized: "Data")) {
                     ListCard {
                         Button { export { try Exporter.write(csv: allSamples(), bands: bands) } } label: {
-                            ListRow(title: String(localized: "Export CSV"), systemImage: "tablecells", accessory: .none)
+                            ListRow(title: String(localized: "Export CSV"), icon: .file, accessory: .none)
                         }
                         .buttonStyle(.fbRow)
                         Button { export { try Exporter.write(json: allSamples(), bands: bands) } } label: {
-                            ListRow(title: String(localized: "Export JSON"), systemImage: "curlybraces", accessory: .none)
+                            ListRow(title: String(localized: "Export JSON"), icon: .terminal, accessory: .none)
                         }
                         .buttonStyle(.fbRow)
                         Button { Task { await model.reparseAll() } } label: {
                             ListRow(title: String(localized: "Parse all files again"),
                                     value: model.ingestBusy ? String(localized: "Working…") : nil,
-                                    systemImage: "arrow.clockwise", accessory: .none)
+                                    icon: .refreshCw, accessory: .none)
                         }
                         .buttonStyle(.fbRow)
                         .disabled(model.ingestBusy)
                         ListRow(title: String(localized: "Demo data"),
                                 subtitle: String(localized: "30 made-up days. Your own data stays as it is."),
-                                systemImage: "sparkles",
+                                icon: .sparkles,
                                 accessory: .toggle(Binding(get: { session.isDemo }, set: { session.setDemo($0) })),
                                 showsDivider: false)
                     }
@@ -88,35 +88,34 @@ struct SettingsView: View {
 
                 section(String(localized: "Appearance")) {
                     SegmentedPicker(String(localized: "Appearance"), selection: Binding(
-                        get: { AppearanceSetting(rawValue: appearance) ?? .system },
+                        get: { AppearanceSetting(rawValue: appearance) ?? .dark },
                         set: { appearance = $0.rawValue }), options: AppearanceSetting.allCases) { $0.title }
                     ListCard {
                         Button { BandPresentation.openSystemSettings() } label: {
-                            ListRow(title: String(localized: "Language"), value: languageName, systemImage: "character.bubble",
+                            ListRow(title: String(localized: "Language"), value: languageName, icon: .languages,
                                     showsDivider: false)
                         }
                         .buttonStyle(.fbRow)
                     }
-                    Footnote(String(localized: "Freeband follows the language you choose for it in iOS Settings."))
+                    Footnote(String(localized: "Monoband follows the language you choose for it in iOS Settings."))
                 }
 
                 ListCard {
-                    link(.diagnostics, String(localized: "Diagnostics"), icon: "stethoscope")
-                    link(.about, String(localized: "About"), icon: "info.circle", last: true)
+                    link(.diagnostics, String(localized: "Diagnostics"), icon: .bug)
+                    link(.about, String(localized: "About"), icon: .info, last: true)
                 }
             }
             .padding(.horizontal, FBSpace.gutter)
             .padding(.bottom, FBSpace.xl)
         }
         .fbScreen()
-        .navigationTitle(String(localized: "Freeband settings"))
-        .navigationBarTitleDisplayMode(.inline)
+        .pixelNavigationBar(String(localized: "Monoband settings"))
         .sheet(item: $share) { ActivitySheet(items: $0.urls) }
     }
 
-    private func link(_ route: Route, _ title: String, value: String? = nil, icon: String, last: Bool = false) -> some View {
+    private func link(_ route: Route, _ title: String, value: String? = nil, icon: PixelSymbol, last: Bool = false) -> some View {
         NavigationLink(value: route) {
-            ListRow(title: title, value: value, systemImage: icon, showsDivider: !last)
+            ListRow(title: title, value: value, icon: icon, showsDivider: !last)
         }
         .buttonStyle(.fbRow)
     }
@@ -175,7 +174,7 @@ struct BandsView: View {
                                         subtitle: StatusLine.synced(band.lastSyncAt, now: Date()),
                                         value: band.id.uuidString == selectedBand || (selectedBand.isEmpty && i == 0)
                                             ? String(localized: "Shown") : nil,
-                                        systemImage: "rectangle.portrait", showsDivider: i < bands.count - 1)
+                                        icon: .watch, showsDivider: i < bands.count - 1)
                             }
                             .buttonStyle(.fbRow)
                         }
@@ -193,8 +192,7 @@ struct BandsView: View {
             .padding(.bottom, FBSpace.xl)
         }
         .fbScreen()
-        .navigationTitle(String(localized: "Bands"))
-        .navigationBarTitleDisplayMode(.inline)
+        .pixelNavigationBar(String(localized: "Bands"))
     }
 }
 
@@ -215,6 +213,15 @@ struct ProfileView: View {
                 set: { draft.age = $0 == 0 ? nil : Self.currentYear - $0 })
     }
 
+    private var notSet: String { String(localized: "Not set") }
+
+    private func selectCard<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        ListCard {
+            VStack(spacing: 0, content: content)
+                .padding(.horizontal, FBSpace.s)
+        }
+    }
+
     private func optionalInt(_ keyPath: WritableKeyPath<Profile, Int?>) -> Binding<Int> {
         Binding(get: { draft[keyPath: keyPath] ?? 0 }, set: { draft[keyPath: keyPath] = $0 == 0 ? nil : $0 })
     }
@@ -224,58 +231,63 @@ struct ProfileView: View {
     }
 
     var body: some View {
-        Form {
-            Section {
-                Picker(String(localized: "Birth year"), selection: birthYear) {
-                    Text("Not set").tag(0)
-                    ForEach((1930...(Self.currentYear - 10)).reversed(), id: \.self) { Text(verbatim: "\($0)").tag($0) }
-                }
-                Picker(String(localized: "Sex"), selection: $draft.sex) {
-                    Text("Not set").tag(Profile.Sex.unknown)
-                    Text("Female").tag(Profile.Sex.female)
-                    Text("Male").tag(Profile.Sex.male)
-                }
-                Picker(String(localized: "Units"), selection: $units) {
-                    ForEach(UnitSetting.allCases) { Text($0.title).tag($0.rawValue) }
-                }
-                Picker(String(localized: "Height"), selection: optionalDouble(\.heightCm)) {
-                    Text("Not set").tag(0)
-                    ForEach(120...220, id: \.self) { cm in
-                        Text(Measurement(value: Double(cm), unit: UnitLength.centimeters)
-                            .formatted(.measurement(width: .abbreviated, usage: .personHeight).locale(unitSetting.locale))).tag(cm)
+        ScrollView {
+            VStack(alignment: .leading, spacing: FBSpace.l) {
+                VStack(alignment: .leading, spacing: FBSpace.xs) {
+                    selectCard {
+                        PixelSelect(title: String(localized: "Birth year"), selection: birthYear,
+                                    options: [0] + (1930...(Self.currentYear - 10)).reversed()) {
+                            $0 == 0 ? notSet : "\($0)"
+                        }
+                        PixelDivider()
+                        PixelSelect(title: String(localized: "Sex"), selection: $draft.sex,
+                                    options: [Profile.Sex.unknown, .female, .male]) {
+                            switch $0 {
+                            case .unknown: notSet
+                            case .female: String(localized: "Female")
+                            case .male: String(localized: "Male")
+                            }
+                        }
+                        PixelDivider()
+                        PixelSelect(title: String(localized: "Units"), selection: $units,
+                                    options: UnitSetting.allCases.map(\.rawValue)) {
+                            UnitSetting(rawValue: $0)?.title ?? $0
+                        }
+                        PixelDivider()
+                        PixelSelect(title: String(localized: "Height"), selection: optionalDouble(\.heightCm),
+                                    options: [0] + Array(120...220)) { cm in
+                            cm == 0 ? notSet : Measurement(value: Double(cm), unit: UnitLength.centimeters)
+                                .formatted(.measurement(width: .abbreviated, usage: .personHeight).locale(unitSetting.locale))
+                        }
+                        PixelDivider()
+                        PixelSelect(title: String(localized: "Weight"), selection: optionalDouble(\.weightKg),
+                                    options: [0] + Array(35...200)) { kg in
+                            kg == 0 ? notSet : Measurement(value: Double(kg), unit: UnitMass.kilograms)
+                                .formatted(.measurement(width: .abbreviated, usage: .personWeight).locale(unitSetting.locale))
+                        }
                     }
+                    Footnote(String(localized: "Age sets your maximum heart rate (208 − 0.7 × age); sex sets how strain weighs effort. Unknown values use averages, and the scores say so."))
                 }
-                Picker(String(localized: "Weight"), selection: optionalDouble(\.weightKg)) {
-                    Text("Not set").tag(0)
-                    ForEach(35...200, id: \.self) { kg in
-                        Text(Measurement(value: Double(kg), unit: UnitMass.kilograms)
-                            .formatted(.measurement(width: .abbreviated, usage: .personWeight).locale(unitSetting.locale))).tag(kg)
+                VStack(alignment: .leading, spacing: FBSpace.xs) {
+                    selectCard {
+                        PixelSelect(title: String(localized: "Maximum heart rate"), selection: optionalInt(\.maxHROverride),
+                                    options: [0] + Array(150...220)) {
+                            $0 == 0 ? String(localized: "From age") : FBFormat.bpm(Double($0))
+                        }
+                        PixelDivider()
+                        PixelSelect(title: String(localized: "Sleep need"), selection: optionalInt(\.sleepNeedMinutes),
+                                    options: [0] + Array(stride(from: 360, through: 600, by: 15))) {
+                            $0 == 0 ? String(localized: "8 hours (default)") : FBFormat.duration(minutes: Double($0))
+                        }
                     }
+                    Footnote(String(localized: "Set a maximum heart rate only if you measured it. Sleep need is what a full sleep score asks for."))
                 }
-            } footer: {
-                Text("Age sets your maximum heart rate (208 − 0.7 × age); sex sets how strain weighs effort. Unknown values use averages, and the scores say so.")
             }
-            .fbFormRow()
-
-            Section {
-                Picker(String(localized: "Maximum heart rate"), selection: optionalInt(\.maxHROverride)) {
-                    Text("From age").tag(0)
-                    ForEach(150...220, id: \.self) { Text(FBFormat.bpm(Double($0))).tag($0) }
-                }
-                Picker(String(localized: "Sleep need"), selection: optionalInt(\.sleepNeedMinutes)) {
-                    Text("8 hours (default)").tag(0)
-                    ForEach(Array(stride(from: 360, through: 600, by: 15)), id: \.self) {
-                        Text(FBFormat.duration(minutes: Double($0))).tag($0)
-                    }
-                }
-            } footer: {
-                Text("Set a maximum heart rate only if you measured it. Sleep need is what a full sleep score asks for.")
-            }
-            .fbFormRow()
+            .padding(.horizontal, FBSpace.gutter)
+            .padding(.bottom, FBSpace.xl)
         }
-        .fbFormStyle()
-        .navigationTitle(String(localized: "Profile"))
-        .navigationBarTitleDisplayMode(.inline)
+        .fbScreen()
+        .pixelNavigationBar(String(localized: "Profile"))
         .fbPinnedPrimary(String(localized: "Save"), isEnabled: draft != saved, background: .canvas) {
             draft.save()
             saved = draft
