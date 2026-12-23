@@ -131,6 +131,7 @@ private struct BandPage: View {
                     .buttonStyle(.fbRow)
                     NavigationLink(value: Route.bandOptions(band.id)) {
                         ListRow(title: String(localized: "Connection and data"),
+                                subtitle: String(localized: "Notification permissions"),
                                 value: stayConnected ? String(localized: "Stays connected") : nil, icon: .link)
                     }
                     .buttonStyle(.fbRow)
@@ -151,7 +152,7 @@ private struct BandPage: View {
             .padding(.horizontal, FBSpace.gutter)
             .padding(.bottom, FBSpace.xl)
             .containerRelativeFrame(.horizontal, alignment: .leading)
-            .animation(FBMotion.standard, value: router.isFinding)
+            .fbStateAnimation(router.isFinding)
         }
         .fbScreen()
         .refreshable { await model.syncAndWait(band) }
@@ -175,7 +176,7 @@ private struct BandPage: View {
         let worn = BandPresentation.isMine(link, band) ? (link.deviceState?.worn ?? true) : true
         return BandRender.LiveState(time: now, battery: BandPresentation.battery(link, band),
                                     charging: BandPresentation.isCharging(link, band),
-                                    heartRate: live ? link.stats.map { Int($0.heartRate) }.flatMap { $0 > 0 ? $0 : nil } : nil,
+                                    heartRate: live ? link.stats?.validPulse : nil,
                                     worn: worn)
     }
 
@@ -193,10 +194,11 @@ struct NotifySheet: View {
 
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var link: BandLink
-    @Environment(\.dismiss) private var dismiss
     @State private var title = "Monoband"
     @State private var message = String(localized: "Hello wrist, it's your phone.")
-    @State private var sent = false
+    @State private var sendToken: Int?
+    @State private var result: BandLink.Outcome?
+    @State private var couldNotStart = false
 
     private var busy: Bool { link.phase.isBusy }
 
@@ -211,12 +213,14 @@ struct NotifySheet: View {
                         .lineLimit(2...4)
                         .pixelField()
 
-                    if sent, link.bandID == band.id, link.phase != .idle {
+                    if couldNotStart {
+                        Footnote(String(localized: "Could not start. Check the band connection and try again."))
+                    } else if let status {
                         Text(status)
                             .textStyle(.subhead)
                             .foregroundStyle(isFailure ? Color.textPrimary : Color.textSecondary)
                     }
-                    Footnote(String(localized: "Close Mi Fitness first. Monoband connects to the band for a moment and then lets go."))
+                    Footnote(String(localized: "This tests a Monoband message. Other apps use iPhone notification sharing."))
                 }
                 .padding(.horizontal, FBSpace.gutter)
                 .padding(.top, FBSpace.xs)
@@ -224,22 +228,32 @@ struct NotifySheet: View {
         }
         .fbPinnedPrimary(String(localized: "Send to band"),
                          isEnabled: !busy && !message.trimmingCharacters(in: .whitespaces).isEmpty) {
-            sent = true
-            model.notify(band, title: title, body: message)
+            let previous = link.sessionToken
+            let started = model.notify(band, title: title, body: message)
+            sendToken = link.sessionToken != previous ? link.sessionToken : nil
+            result = sendToken != nil && sendToken == link.lastCompletedToken ? link.lastOutcome : nil
+            couldNotStart = !started && result == nil
+        }
+        .onReceive(link.$lastOutcome) { outcome in
+            guard let sendToken, link.lastCompletedToken == sendToken else { return }
+            result = outcome
         }
         .fbSheet(.action)
     }
 
     private var isFailure: Bool {
-        if case .failed = link.phase { return true }
+        if case .failed? = result { return true }
         return false
     }
 
-    private var status: String {
-        switch link.phase {
-        case .done: String(localized: "Sent to the band.")
-        case .failed(let message): message
-        default: link.phase.label
+    private var status: String? {
+        switch result {
+        case .complete: return String(localized: "The band confirmed receipt of the packet.")
+        case .partial(let reason): return reason
+        case .failed(let error): return error.message
+        case nil:
+            guard sendToken == link.sessionToken, link.phase.isBusy else { return nil }
+            return link.phase == .reading ? String(localized: "Sending the notification to your band.") : link.phase.label
         }
     }
 }

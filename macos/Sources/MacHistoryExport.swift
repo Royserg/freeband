@@ -110,7 +110,7 @@ extension MacHistory {
         let samples: [[String: Any]] = try context.fetch(FetchDescriptor<Sample>(
             predicate: #Predicate { $0.bandID == id }, sortBy: [SortDescriptor(\.ts)])).map { s in
             if s.kind == "battery" { return ["type": s.kind, "ts": time(s.ts), "battery": s.level] }
-            return ["type": s.kind, "ts": time(s.ts), "steps": s.steps, "calories": s.calories, "heart_rate": s.heartRate,
+            return ["type": s.kind, "ts": time(s.ts), "steps": s.steps, "calories": s.calories, "heart_rate": ValidRange.hr(s.heartRate) ?? 0,
                     "standing_hours": s.standingHours]
         }
 

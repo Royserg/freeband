@@ -41,7 +41,7 @@ enum Payload {
         default:
             out["steps"] = d.steps
             out["calories"] = d.calories
-            out["heart_rate"] = d.heartRate
+            out["heart_rate"] = ValidRange.hr(d.heartRate) ?? 0
             out["standing_hours"] = d.standingHours
         }
         return out
@@ -191,9 +191,9 @@ enum Payload {
     static func body(event: String, device: Device, samples: [SampleDraft], records: [[String: Any]] = [],
                      now: Date = Date()) -> Data {
         let calendar = Calendar.current
-        let today = samples.filter { $0.kind == "live" && calendar.isDate($0.ts, inSameDayAs: now) }
+        let today = samples.lazy.filter { $0.kind == "live" && calendar.isDate($0.ts, inSameDayAs: now) }
         let latest = today.max { $0.ts < $1.ts }
-        let lastHeart = today.filter { $0.heartRate > 10 }.max { $0.ts < $1.ts }
+        let lastHeart = today.filter { ValidRange.hr($0.heartRate) != nil }.max { $0.ts < $1.ts }
         let battery = samples.filter { $0.kind == "battery" }.max { $0.ts < $1.ts }
 
         let day = DateFormatter()
@@ -261,7 +261,7 @@ enum Exporter {
         for s in samples.sorted(by: { $0.ts < $1.ts }) {
             let name = (names[s.bandID] ?? "").replacingOccurrences(of: "\"", with: "\"\"")
             lines.append([s.bandID.uuidString, "\"\(name)\"", s.kind, Payload.iso.string(from: s.ts),
-                          "\(s.steps)", "\(s.calories)", "\(s.heartRate)", "\(s.standingHours)", "\(s.level)"]
+                          "\(s.steps)", "\(s.calories)", "\(ValidRange.hr(s.heartRate) ?? 0)", "\(s.standingHours)", "\(s.level)"]
                 .joined(separator: ","))
         }
         return try save(Data(lines.joined(separator: "\n").utf8), ext: "csv")

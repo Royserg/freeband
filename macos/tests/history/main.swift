@@ -320,7 +320,7 @@ func run() async throws {
         try live.store(band, sample: reading)
         try live.store(band, sample: reading)
         try live.store(band, sample: SampleDraft(kind: "live", ts: noon.addingTimeInterval(0.4), steps: 1210, calories: 91, heartRate: 73, standingHours: 2))
-        try live.store(band, sample: SampleDraft(kind: "live", ts: noon.addingTimeInterval(120), steps: 1500, calories: 99, heartRate: 0, standingHours: 2))
+        try live.store(band, sample: SampleDraft(kind: "live", ts: noon.addingTimeInterval(120), steps: 1500, calories: 99, heartRate: 255, standingHours: 2))
         try live.store(band, sample: .battery(64, at: noon))
         try live.store(band, sample: .battery(63, at: noon.addingTimeInterval(120)))
         try live.store(other, sample: SampleDraft(kind: "live", ts: noon, steps: 7, calories: 1, heartRate: 60, standingHours: 0))
@@ -331,6 +331,7 @@ func run() async throws {
         equal("one row per second and kind", (exported["samples"] as? [[String: Any]])?.count, 4)
         let liveRows = (exported["samples"] as? [[String: Any]] ?? []).filter { $0["type"] as? String == "live" }
         equal("the later reading of a second wins", liveRows.map { $0["steps"] as? Int }, [1210, 1500])
+        equal("out-of-range pulse exports as missing without dropping steps", liveRows.map { $0["heart_rate"] as? Int }, [73, 0])
         let snapshot = live.snapshot(band)
         equal("one day", snapshot.days.count, 1)
         equal("latest step count", snapshot.days.first?.steps, 1500)

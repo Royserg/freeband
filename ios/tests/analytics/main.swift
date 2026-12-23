@@ -746,6 +746,18 @@ near("steps without the running day", running.change(.steps)?.current, 9000)
 equal("six finished days", running.change(.strain)?.days, 6)
 near("recovery is the morning's and stays in", running.change(.recovery)?.current, 61)
 
+equal("step sparkline ends with a gap", running.change(.steps)?.daily, [9000, 9000, 9000, 9000, 9000, 9000, nil])
+equal("missing days stay aligned", twoNights.change(.sleep)?.daily, [nil, nil, nil, nil, nil, 300, 300])
+let sparseQuarter: [Double?] = Array(repeating: nil, count: 82) + [10, 10, 10, 10, 10, 10, 10, 90]
+let period = TrendWindow(Array(repeating: 5, count: 90) + sparseQuarter, length: 90)
+near("each day carries equal weight across uneven weeks", period.average, 20)
+near("compare with previous 90", period.change, 15)
+equal("measured days only", period.count, 8)
+let sparsePeriod = TrendWindow([nil, nil, nil, nil, nil, 0, 20], length: 7)
+near("a measured zero counts", sparsePeriod.average, 10)
+check("insufficient comparison", sparsePeriod.change == nil)
+check("empty period", TrendWindow([], length: 30).average == nil)
+
 // A day sleeper: beds at 11:30, 12:30 and 11:20, which are 1410, 30 and 1400 on the noon clock. Around
 // the median (1400) the 30 becomes 1470: mean 1426.67, distances 16.67, 43.33, 26.67 -> spread 28.89.
 let daySleeper = Analysis.timing([(1410, 1890), (30, 510), (1400, 1880)])
@@ -798,6 +810,86 @@ check("no history", Analysis.range(60, previous: [], floor: .zero).median == nil
 let oxygen = Analysis.range(98, previous: [97, 98, 99, 98, 96, 98, 99], floor: .zero, bounds: 0 ... 100)
 near("the range stops at what the metric allows", oxygen.high, 100)
 near("and is untouched below", oxygen.low, 98 - 2 * 1.4826)
+
+// MARK: - Score changes
+
+let scBefore: [ScoreChange.Input] = [.init("duration", 3, 40), .init("rem", 1, 100), .init("dip", 2, nil)]
+let scNow: [ScoreChange.Input] = [.init("rem", 1, 80), .init("duration", 3, 80)]
+let sc = ScoreChange(before: scBefore, now: scNow, durationLead: 10)
+near("normalized duration", sc?.effects.first?.points, 30)
+near("duration cap released", sc?.effects.first(where: { $0.id == "durationLimit" })?.points, 5)
+near("net movement after cap", sc?.effects.reduce(0) { $0 + $1.points }, 30)
+check("coverage changed", ScoreChange(before: scBefore, now: Array(scNow.prefix(1))) == nil)
+check("weights changed", ScoreChange(before: scBefore, now: [.init("duration", 1, 40), .init("rem", 1, 100)]) == nil)
+check("no effect for equal days", ScoreChange(before: scBefore, now: scBefore)?.effects.isEmpty == true)
+check("no division without contributors", ScoreChange(before: [], now: []) == nil)
+
+// MARK: - Night intervals
+
+let firstStage = NightInterval(start: midnight, end: midnight.addingTimeInterval(300))
+check("stage excludes prior reading", !firstStage.contains(midnight.addingTimeInterval(-1)))
+check("stage includes its start", firstStage.contains(midnight))
+check("next stage owns boundary", !firstStage.contains(midnight.addingTimeInterval(300)))
+near("stage pulse uses only available samples", firstStage.mean([(midnight, 61), (midnight.addingTimeInterval(120), 65), (midnight.addingTimeInterval(300), 110)]), 63)
+check("missing pulse is unavailable", firstStage.mean([]) == nil)
+check("zero interval has no readings", !NightInterval(start: midnight, end: midnight).contains(midnight))
+
+// MARK: - Trend windows
+
+var drawCalendar = Calendar(identifier: .gregorian)
+drawCalendar.timeZone = TimeZone(identifier: "America/New_York")!
+drawCalendar.firstWeekday = 2
+let drawEnd = drawCalendar.date(from: DateComponents(year: 2026, month: 3, day: 11))!
+func chartDay(_ delta: Int) -> Date { drawCalendar.date(byAdding: .day, value: delta, to: drawEnd)! }
+let plotPoints = (-179...0).map { offset -> TrendPoint in
+    TrendPoint(date: chartDay(offset), value: offset == -1 ? nil : Double(200 + offset))
+}
+let drawn = PlotPeriod(points: plotPoints.reversed(), days: 7, weekly: false, hrv: true, calendar: drawCalendar)
+equal("seven local days across DST", drawn.buckets.count, 7)
+near("prior aligned by day", drawn.buckets.last?.previous, 193)
+near("selected day after DST", drawn.bucket(at: chartDay(-3).addingTimeInterval(7200), calendar: drawCalendar)?.value, 197)
+check("missing day does not jump", drawn.bucket(at: chartDay(-1), calendar: drawCalendar)?.value == nil)
+equal("coverage", drawn.current.count, 6)
+equal("HRV uses last 14 recorded", drawn.buckets.last?.reference?.days, 14)
+near("HRV median excludes current and gap", drawn.buckets.last?.reference?.median, 191.5)
+let earlyPlot = PlotPeriod(points: Array(plotPoints.suffix(4)), days: 7, weekly: false, hrv: true, calendar: drawCalendar)
+equal("HRV calibrating", earlyPlot.buckets.last?.reference?.status, .calibrating)
+equal("HRV calibration nights", earlyPlot.buckets.last?.reference?.days, 2)
+let quarterPlot = PlotPeriod(points: plotPoints, days: 90, weekly: true, hrv: true, calendar: drawCalendar)
+near("last partial Mon-Wed, Tue missing", quarterPlot.buckets.last?.value, 199)
+near("earlier aligned partial window", quarterPlot.buckets.last?.previous, 109)
+equal("90 day start", quarterPlot.buckets.first?.start, chartDay(-89))
+equal("prior window start", quarterPlot.buckets.first?.previousStart, chartDay(-179))
+equal("pinch in", PlotPeriod.zoom(days: 90, scale: 1.4), 30)
+equal("pinch out", PlotPeriod.zoom(days: 7, scale: 0.6), 30)
+equal("ignore jitter", PlotPeriod.zoom(days: 7, scale: 1.04), 7)
+equal("cap zoom", PlotPeriod.zoom(days: 90, scale: 0.4), 90)
+equal("empty history", PlotPeriod(points: [], days: 7, weekly: false, hrv: true).buckets.count, 0)
+
+equal("partial first week keeps its chart position", quarterPlot.plottedBucket(at: chartDay(-90))?.start, chartDay(-89))
+equal("partial last week selectable past midpoint", quarterPlot.plottedBucket(at: chartDay(3))?.end, drawEnd)
+equal("weekly HRV reference stops before Monday", quarterPlot.buckets.last?.reference?.median, 190.5)
+equal("full prior quarter coverage", quarterPlot.prior.count, 90)
+equal("unmeasured days split lines", drawn.buckets.last?.run, 2)
+let runningPoints = (1...13).map { TrendPoint(date: chartDay(-$0), value: $0 < 7 ? 8000 : 7000) }
+    + [TrendPoint(date: drawEnd, value: 10, isUnfinished: true)]
+let runningPlot = PlotPeriod(points: runningPoints, days: 7, weekly: true, hrv: false, calendar: drawCalendar)
+equal("running total excluded from coverage", runningPlot.current.count, 6)
+near("running total excluded from weekly point", runningPlot.buckets.last?.value, 8000)
+near("running total excluded from comparison", runningPlot.current.change, 1000)
+equal("running day still anchors the window", runningPlot.buckets.last?.end, drawEnd)
+let onlyPrior = TrendWindow([1, 2, nil, 4, 5, 6], length: 3)
+check("insufficient previous coverage", onlyPrior.change == nil)
+let invalidDays = [TrendPoint(date: drawEnd, value: .infinity), TrendPoint(date: chartDay(-1), value: .nan),
+                   TrendPoint(date: chartDay(-2), value: 0)]
+let finitePlot = PlotPeriod(points: invalidDays, days: 7, weekly: false, hrv: false, calendar: drawCalendar)
+equal("nonfinite readings are not measurements", finitePlot.current.count, 1)
+near("zero is still a measurement", finitePlot.current.average, 0)
+var eastCalendar = drawCalendar
+eastCalendar.timeZone = TimeZone(identifier: "Pacific/Auckland")!
+let eastSpring = DayKey(string: "2026-09-27")!
+let eastMidnight = eastCalendar.date(from: DateComponents(year: 2026, month: 9, day: 27))!
+equal("east of UTC, DST does not shift midnight into yesterday", eastSpring.startOfDay(in: eastCalendar), eastMidnight)
 
 // MARK: - Done
 

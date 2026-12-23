@@ -7,7 +7,7 @@ struct TrendsView: View {
     @EnvironmentObject private var model: AppModel
     @AppStorage("trendRange") private var rangeValue = TrendRange.month.rawValue
 
-    static let metrics: [TrendMetric] = [.recovery, .sleepHours, .strain, .restingHeartRate, .steps, .bloodOxygen, .stress]
+    static let metrics: [TrendMetric] = [.recovery, .sleepHours, .strain, .restingHeartRate, .hrv, .steps, .bloodOxygen, .stress]
 
     private var range: Binding<TrendRange> {
         Binding(get: { TrendRange(rawValue: rangeValue) ?? .month }, set: { rangeValue = $0.rawValue })
@@ -29,7 +29,7 @@ struct TrendsView: View {
                                 ForEach(Self.metrics) { metric in
                                     NavigationLink(value: Route.trend(metric, day: today.index)) {
                                         Card {
-                                            TrendChart(metric: metric, points: history.points(metric, ending: today),
+                                            TrendChart(metric: metric, points: history.points(metric, ending: today, days: 2 * range.wrappedValue.rawValue),
                                                        range: range, showsRangePicker: false, style: .compact)
                                                 .padding(.trailing, FBSpace.xs)
                                         }
@@ -76,7 +76,7 @@ private struct AnalysisSection: View {
         let rows = Array(all.suffix(length))
         let review = Analysis.review(all.map(\.day), ending: today, length: length, sleepNeedMinutes: need, endingIsUnfinished: true)
 
-        ReviewCard(review: review)
+        ReviewCard(review: review, today: today)
         chart(String(localized: "Strain and recovery")) { StrainRecoveryChart(rows: rows, range: range) }
         chart(String(localized: "Sleep against need"), trailing: String(localized: "Need \(FBFormat.duration(minutes: need))")) {
             SleepNeedChart(rows: rows, range: range, needMinutes: need)
@@ -135,6 +135,7 @@ struct TrendDetailView: View {
     @EnvironmentObject private var model: AppModel
     @AppStorage("trendRange") private var rangeValue = TrendRange.month.rawValue
     @Query private var liveSamples: [Sample]
+    @State private var lastVisible: DayKey?
 
     init(metric: TrendMetric, day: DayKey, band: Band, history: HealthHistory) {
         self.metric = metric
@@ -155,16 +156,55 @@ struct TrendDetailView: View {
     private var overrides: [DayKey: Double] {
         guard metric == .steps else { return [:] }
         let today = DayKey.current(model.today)
-        let steps = [model.daySteps(bandID: band.id), liveSamples.last?.steps].compactMap { $0 }.max()
+        let live = liveSamples.last.flatMap { DayKey.current($0.ts) == today ? $0.steps : nil }
+        let steps = [model.daySteps(bandID: band.id), live].compactMap { $0 }.max()
         return steps.map { [today: Double($0)] } ?? [:]
     }
 
+    private func periodHeader(end: DayKey, count: Int) -> some View {
+        let start = end.adding(days: 1 - count)
+        let dates = (start.noon ..< end.noon).formatted(.interval.day().month(.abbreviated).year())
+        return HStack(spacing: 0) {
+            PixelArrowButton(direction: .back, label: String(localized: "Earlier period")) {
+                lastVisible = end.adding(days: -count)
+            }
+            .disabled(history.firstDay.map { $0 >= start } ?? true)
+            VStack(spacing: 2) {
+                Text(dates).textStyle(.subhead).foregroundStyle(.textPrimary)
+                    .multilineTextAlignment(.center)
+                if end < day {
+                    Button { lastVisible = nil } label: {
+                        Text("Back to latest").textStyle(.caption).underline().frame(minHeight: 44)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            PixelArrowButton(direction: .forward, label: String(localized: "Later period")) {
+                lastVisible = min(day, end.adding(days: count))
+            }
+            .disabled(end >= day)
+        }
+    }
+
     var body: some View {
-        let points = history.points(metric, ending: day, override: overrides)
-        let days = points.suffix(range.wrappedValue.rawValue).reversed().filter { $0.value != nil }
+        let end = lastVisible ?? day
+        let count = range.wrappedValue.rawValue
+        let lookback = metric == .hrv ? max(count, Baseline.lookbackDays) : count
+        let points = history.points(metric, ending: end, days: count + lookback, override: overrides)
+        let days = points.suffix(count).reversed().filter { $0.value != nil }
         ScrollView {
             VStack(alignment: .leading, spacing: FBSpace.l) {
-                Card { TrendChart(metric: metric, points: points, range: range) }
+                Card {
+                    VStack(alignment: .leading, spacing: FBSpace.xs) {
+                        periodHeader(end: end, count: count)
+                        PixelDivider()
+                        TrendChart(metric: metric, points: points, range: range)
+                    }
+                }
+                if metric == .hrv {
+                    Footnote(String(localized: "The shaded band uses up to 14 recorded nights in the preceding 60 days."))
+                }
                 VStack(alignment: .leading, spacing: FBSpace.xs) {
                     SectionHeader(title: String(localized: "Days"))
                     if days.isEmpty {
@@ -193,6 +233,7 @@ extension TrendMetric {
     func display(_ value: Double) -> String {
         switch self {
         case .sleepHours: FBFormat.duration(minutes: value * 60)
+        case .hrv: String(localized: "\(FBFormat.number(value)) ms")
         case .restingHeartRate: FBFormat.bpm(value)
         case .bloodOxygen: FBFormat.percent(value / 100)
         case .activeMinutes: String(localized: "\(Int(value.rounded())) min")

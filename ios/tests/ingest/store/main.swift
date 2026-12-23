@@ -346,6 +346,15 @@ func run() async {
     equal("no Find", Band.Family.allCases.filter { !$0.supportsFind }, [.watchS1Active])
     equal("no Find by name", [Band(name: "XiaomiWatchS1Active 5E6F", mac: nil).supportsFind, Band(name: "Xiaomi Smart Band 10 Pro", mac: nil).supportsFind],
           [false, true])
+
+    group = "live samples"
+    let pulses: [(UInt64, Int)] = [(0, 0), (11, 0), (29, 0), (30, 30), (79, 79), (220, 220), (221, 0), (255, 0), (.max, 0)]
+    for (raw, expected) in pulses {
+        let packet = MiAuth.LiveStats(steps: 950, calories: 40, heartRate: raw, standingHours: 3)
+        let sample = SampleDraft.live(packet)
+        equal("pulse \(raw)", sample.heartRate, expected)
+        equal("steps survive pulse filter \(raw)", sample.steps, 950)
+    }
 }
 
 Task { @MainActor in

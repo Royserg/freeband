@@ -68,8 +68,7 @@ struct MacOverviewPane: View {
                       alignment: .leading, spacing: MacSpace.s) {
                 MacFigure(title: readout?.charging == true ? "Battery, charging" : "Battery",
                           value: readout?.battery.map { "\($0)" }, unit: "%")
-                MacFigure(title: "Heart rate", value: readout?.stats.flatMap { $0.heartRate > 0 ? "\($0.heartRate)" : nil },
-                          unit: "bpm")
+                MacFigure(title: "Heart rate", value: readout?.stats?.validPulse.map(String.init), unit: "bpm")
                 MacFigure(title: "Steps today", value: readout?.stats.map { Int($0.steps).formatted() })
                 MacFigure(title: "Active energy", value: readout?.stats.map { Int($0.calories).formatted() }, unit: "kcal")
                 MacFigure(title: "Hours with standing", value: readout?.stats.map { "\($0.standingHours)" })

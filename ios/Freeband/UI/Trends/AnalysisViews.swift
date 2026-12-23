@@ -10,8 +10,18 @@ import SwiftUI
 /// The period against the one before it: what stands out, then six means with their change.
 struct ReviewCard: View {
     let review: PeriodReview
+    let today: DayKey
+    @Environment(\.dynamicTypeSize) private var dynamicType
 
     private var hasAnything: Bool { review.changes.contains { $0.current != nil } }
+
+    private var summary: String {
+        guard hasAnything else { return String(localized: "Nothing recorded in these days yet.") }
+        if review.changes.contains(where: { $0.delta != nil }) {
+            return String(localized: "Daily averages, against the \(review.length) days before")
+        }
+        return String(localized: "Daily averages for the recorded days")
+    }
 
     var body: some View {
         Card {
@@ -21,8 +31,7 @@ struct ReviewCard: View {
                         .textStyle(.headline)
                         .foregroundStyle(.textPrimary)
                         .accessibilityAddTraits(.isHeader)
-                    Text(hasAnything ? String(localized: "Daily averages, against the \(review.length) days before")
-                                     : String(localized: "Nothing recorded in these days yet."))
+                    Text(summary)
                         .textStyle(.subhead)
                         .foregroundStyle(.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -36,12 +45,22 @@ struct ReviewCard: View {
                 }
                 if hasAnything {
                     PixelDivider()
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: FBSpace.s, alignment: .topLeading), count: 3),
+                    let columns = dynamicType.isAccessibilitySize ? 1 : dynamicType >= .xLarge ? 2 : 3
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: FBSpace.s, alignment: .topLeading), count: columns),
                               alignment: .leading, spacing: FBSpace.m) {
                         ForEach(review.changes, id: \.metric) { change in
-                            ReviewCell(change: change, length: review.length)
+                            NavigationLink(value: Route.trend(change.metric.detail, day: today.index)) {
+                                ReviewCell(change: change, length: review.length)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("freeband.review.\(change.metric.rawValue)")
                         }
                     }
+                    Text("Sleep includes naps in this summary. Strain and steps use completed days.")
+                        .textStyle(.caption)
+                        .foregroundStyle(.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
@@ -95,12 +114,23 @@ private struct ReviewCell: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(change.metric.title).textStyle(.caption).foregroundStyle(.textSecondary)
-            Text(change.current.map(change.metric.format) ?? "–")
-                .textStyle(.figureM)
-                .foregroundStyle(change.current == nil ? .textTertiary : .textPrimary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
+            HStack(spacing: FBSpace.xxs) {
+                Text(change.metric.title).textStyle(.caption)
+                PixelIcon(.chevronRight, size: 12).accessibilityHidden(true)
+            }
+            .foregroundStyle(.textSecondary)
+            ZStack(alignment: .leading) {
+                Text("0").textStyle(.figureM).hidden().accessibilityHidden(true)
+                Text(change.current.map(change.metric.format) ?? "–")
+                    .textStyle(.figureM)
+                    .foregroundStyle(change.current == nil ? .textTertiary : .textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+            }
+            if change.days > 0 {
+                Sparkline(values: change.daily, color: change.metric.detail.tint, expands: true)
+                    .padding(.vertical, FBSpace.xxs)
+            }
             if let delta = change.delta, change.metric.isVisible(delta) {
                 HStack(spacing: 2) {
                     PixelIcon(delta > 0 ? .arrowUp : .arrowDown, size: 12)
@@ -113,9 +143,10 @@ private struct ReviewCell: View {
                                               : Text("down \(change.metric.formatDelta(abs(delta)))"))
             } else if change.delta != nil {
                 Text("No change").textStyle(.caption).foregroundStyle(.textTertiary)
-            } else {
-                Text("\(change.days) of \(length) days", comment: "Days with data in the period").textStyle(.caption).foregroundStyle(.textTertiary)
             }
+            Text("\(change.days) of \(length) days recorded")
+                .textStyle(.caption)
+                .foregroundStyle(.textSecondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
@@ -123,6 +154,17 @@ private struct ReviewCell: View {
 }
 
 extension ReviewMetric {
+    fileprivate var detail: TrendMetric {
+        switch self {
+        case .sleep: .sleepHours
+        case .recovery: .recovery
+        case .strain: .strain
+        case .restingHR: .restingHeartRate
+        case .hrv: .hrv
+        case .steps: .steps
+        }
+    }
+
     var title: String {
         switch self {
         case .sleep: String(localized: "Sleep")
@@ -237,7 +279,7 @@ private struct Legend: View {
 private extension View {
     /// Day labels under a chart, thinned to the range as in TrendChart.
     func dayAxis(_ range: TrendRange, from: Date, to: Date) -> some View {
-        chartXScale(domain: from ... to.addingTimeInterval(86_400))
+        chartXScale(domain: from ... (Calendar.current.dateInterval(of: .day, for: to)?.end ?? to))
             .chartXAxis {
                 switch range {
                 case .week:
@@ -294,7 +336,7 @@ struct StrainRecoveryChart: View {
         var run = 0
         for row in rows {
             if let recovery = row.day.recovery {
-                out.append(Dot(date: row.date.addingTimeInterval(43_200), recovery: recovery, run: run))
+                out.append(Dot(date: row.date, recovery: recovery, run: run))
             } else {
                 run += 1
             }
@@ -315,13 +357,13 @@ struct StrainRecoveryChart: View {
                         }
                     }
                     ForEach(range == .week ? dots : []) { dot in
-                        LineMark(x: .value("Day", dot.date), y: .value("Recovery", dot.recovery * 0.21), series: .value("Run", dot.run))
+                        LineMark(x: .value("Day", dot.date, unit: .day), y: .value("Recovery", dot.recovery * 0.21), series: .value("Run", dot.run))
                             .foregroundStyle(Color.textPrimary)
                             .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .square, lineJoin: .miter))
                             .interpolationMethod(.stepCenter)
                     }
                     ForEach(dots) { dot in
-                        PointMark(x: .value("Day", dot.date), y: .value("Recovery", dot.recovery * 0.21))
+                        PointMark(x: .value("Day", dot.date, unit: .day), y: .value("Recovery", dot.recovery * 0.21))
                             .foregroundStyle(Color.textPrimary)
                             .symbol(.square)
                             .symbolSize(range == .quarter ? 18 : 46)

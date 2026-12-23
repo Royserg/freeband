@@ -93,7 +93,7 @@ struct RootView: View {
             }
         }
         .onChange(of: link.bluetooth) { _, state in
-            if state == .poweredOn { autoSync() }
+            if state == .poweredOn, scenePhase == .active { autoSync() }
         }
         .onChange(of: selectedBand) { model.updateHold() }
         .onChange(of: bands.count) { model.updateHold() }
@@ -107,10 +107,11 @@ struct RootView: View {
         .onChange(of: onboarded) { _, done in
             if !done { showsOnboarding = false }
         }
-        .task(id: bands.count) {
+        .task(id: scenePhase == .active && !DemoData.isActive ? bands.map(\.id) : []) {
+            guard scenePhase == .active, !DemoData.isActive, !bands.isEmpty else { return }
             while !Task.isCancelled {
                 link.refreshNearby(bands.map { ($0.id, $0.macSuffix) })
-                try? await Task.sleep(for: .seconds(10))
+                try? await Task.sleep(for: .seconds(15), tolerance: .seconds(2))
             }
         }
         .onAppear(perform: applyDebugScreen)
@@ -134,6 +135,10 @@ struct RootView: View {
         case .sleep: router.tab = .sleep
         case .trends: router.tab = .trends
         case .band: router.tab = .band
+        case .hrv: router.tab = .trends; router.trendsPath = [.trend(.hrv, day: today)]
+        case .connection:
+            router.tab = .band
+            if let band { router.bandPath = [.bandOptions(band.id)] }
         case .scoreRecovery: router.tab = .today; router.todayPath = [.score(.recovery, day: today)]
         case .scoreSleep: router.tab = .today; router.todayPath = [.score(.sleep, day: today)]
         case .scoreStrain: router.tab = .today; router.todayPath = [.score(.strain, day: today)]
@@ -147,7 +152,7 @@ struct RootView: View {
 
 /// DEBUG `-freeband-screen <name>` jumps to a screen for screenshots.
 enum DebugScreen: String {
-    case today, sleep, trends, band, settings, onboarding, live
+    case today, sleep, trends, band, settings, onboarding, live, hrv, connection
     case scoreRecovery = "score-recovery"
     case scoreSleep = "score-sleep"
     case scoreStrain = "score-strain"

@@ -5,6 +5,8 @@ import SwiftUI
 /// scores: the scores say how the day stands, this shows what it was made of.
 /// Drawn flat on the canvas, without a card, so it reads as the page's own figure.
 struct DayTrace: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     /// The day's minutes; nil when the band has no minute file for it.
     let minutes: MinuteSeries?
     /// Sleep stages that fall anywhere in the day (last night's end, tonight's start, naps).
@@ -69,6 +71,7 @@ struct DayTrace: View {
             let low = heart.map(\.value).min()
             let high = heart.map(\.value).max()
             VStack(alignment: .leading, spacing: FBSpace.xs) {
+                SectionHeader(title: String(localized: "Day timeline"), trailing: String(localized: "24 hours"))
                 Canvas { context, size in
                     draw(&context, size, heart: heart)
                 }
@@ -80,8 +83,11 @@ struct DayTrace: View {
                     }
                 }
                 .textStyle(.caption)
-                .foregroundStyle(.textTertiary)
-                HStack(spacing: FBSpace.s) {
+                .foregroundStyle(.textSecondary)
+                let legend = typeSize >= .xLarge
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: FBSpace.xs))
+                    : AnyLayout(HStackLayout(spacing: FBSpace.s))
+                legend {
                     if let low, let high {
                         key(.heart, String(localized: "\(Int(low))–\(Int(high)) bpm", comment: "Heart rate range in the day trace's key"))
                     }

@@ -213,6 +213,28 @@ let macErrors: [BandLink.LinkError] = [.wrongKey, .timeout, .notRead, .connectTi
 check("every way to fail has its own code", Set(macErrors.map(\.code)).count == macErrors.count)
 check("a refusal's code is in its sentence", BandLink.LinkError.loginRejected(code: 9).message.contains("9"))
 
+section("held channel handoff")
+do {
+    let band = BandTarget(id: UUID(), name: "test", mac: nil, macSuffix: nil, keys: [Data(count: 16)],
+                          appDeviceID: "phone", pairedPeripheral: UUID())
+    var other = band
+    check("same pairing", band.hasSamePairing(as: other))
+    other.pairedPeripheral = UUID()
+    check("new accessory requires login", !band.hasSamePairing(as: other))
+    other = band
+    other.selectedPeripheral = band.pairedPeripheral
+    check("explicit selection cannot borrow the channel", !band.hasSamePairing(as: other))
+    other = band
+    other.appDeviceID = "another phone"
+    check("new companion requires login", !band.hasSamePairing(as: other))
+    let changed = BandTarget(id: band.id, name: band.name, mac: nil, macSuffix: nil, keys: [Data(repeating: 1, count: 16)],
+                             appDeviceID: band.appDeviceID, pairedPeripheral: band.pairedPeripheral)
+    check("changed key requires login", !band.hasSamePairing(as: changed))
+    for task in [BandLink.Purpose.pair, .bindProbe, .check, .live, .inventory(.refresh), .watchFace(PixelFace.allCases[0].install)] {
+        check("\(task.label) requires a separate channel", !task.canUseHold)
+    }
+}
+
 section("transfer Bluetooth handoff")
 do {
     let selected = UUID(), other = UUID()

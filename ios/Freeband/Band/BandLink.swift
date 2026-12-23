@@ -12,6 +12,11 @@ struct BandTarget {
     var appDeviceID: String? = nil
     var pairedPeripheral: UUID? = nil
     var selectedPeripheral: UUID? = nil
+
+    func hasSamePairing(as other: BandTarget) -> Bool {
+        id == other.id && selectedPeripheral == nil && other.selectedPeripheral == nil &&
+            pairedPeripheral == other.pairedPeripheral && appDeviceID == other.appDeviceID && keys == other.keys
+    }
 }
 
 /// The diagnostics log. Only the screen that shows it watches it.
@@ -32,21 +37,28 @@ final class BandLog: ObservableObject {
 ///
 /// Stay connected (`hold`, docs/STAY-CONNECTED.md) is the exception: a held session stays open
 /// whenever no other session runs, so the band can reach the phone (Find Phone). It never touches
-/// `phase`, `lastOutcome` or `onFinish`; other sessions pause it and it comes back after them.
+/// `phase`, `lastOutcome` or `onFinish`. Ordinary work can borrow the same authenticated V2 channel.
 ///
 /// A Mac app starts its sessions through `startMac` and `pairMac` (docs/BIND.md section 11): the
 /// band is the peripheral the user picked in a scanner, found again by its CoreBluetooth identifier.
 final class BandLink: NSObject, ObservableObject {
-    /// `send` authenticates, sends the given protobuf commands encrypted, then lets go.
+    /// `notification` needs a matching transport receipt; `send` does not.
     /// `hold` is the held session; it starts only through `hold(_:)`.
     enum Purpose: Equatable {
-        case check, sync, live, send([Data]), hold
+        case check, sync, live, send([Data]), notification(Data), hold
         case watchFace(WatchFaceInstall)
         case inventory(BandInventory.Request)
         /// Asks the band how it would pair (docs/BIND.md step 1) and stops there.
         case bindProbe
         /// An explicit pairing, local or Xiaomi-authorized.
         case pair
+
+        var canUseHold: Bool {
+            switch self {
+            case .sync, .send, .notification: true
+            default: false
+            }
+        }
 
         var face: WatchFaceInstall? {
             if case .watchFace(let face) = self { return face }
@@ -65,6 +77,7 @@ final class BandLink: NSObject, ObservableObject {
             case .sync: return "sync"
             case .live: return "live"
             case .send: return "send"
+            case .notification: return "message"
             case .watchFace(let package): return package.isSetup ? package.title : "watch face"
             case .inventory: return "app inventory"
             case .hold: return "hold"
@@ -378,6 +391,8 @@ final class BandLink: NSObject, ObservableObject {
     private var authed = false
     private var finishing = false
     private var realtimeOn = false
+    private var pulse = SyncPulse()
+    private var receipt = MessageReceipt()
 
     // activity-file sync (docs/ACTIVITY.md): list today, list past, then one file at a time
     private enum FileStage { case idle, listingToday, listingPast, fetching, done }
@@ -389,6 +404,12 @@ final class BandLink: NSObject, ObservableObject {
     private var assembler = ActivityAssembler()
     private var fileToken = 0
     private var run = 0
+    var sessionToken: Int { run }
+    private(set) var lastCompletedToken: Int?
+    private var restored: CBPeripheral?
+    #if os(iOS)
+    private var authenticatedDevices: [UUID: UUID] = [:]
+    #endif
     private var keyIndex = 0
     private var pendingStart: (() -> Void)?
     /// Files that arrived complete (CRC-checked) in this sync, by the id each one carries.
@@ -427,11 +448,25 @@ final class BandLink: NSObject, ObservableObject {
 
     // MARK: control
 
+    private func canKeepSession(for destination: BandTarget?, work: Purpose) -> Bool {
+        guard let destination, let target, mac == nil, target.hasSamePairing(as: destination),
+              let peripheral, peripheral.state == .connected else { return false }
+        if let paired = destination.pairedPeripheral, paired != peripheral.identifier { return false }
+        let ready = active && loggedIn && keys != nil &&
+            rx?.isNotifying == true && tx != nil && writeQueue.isEmpty
+        return SessionPolicy.canShare(current: target.id, requested: destination.id,
+                                      ready: ready, v2: transport == .v2, normal: work.canUseHold)
+    }
+
     /// Starts a session. A held session gives way (it comes back when this one ends).
     func start(_ target: BandTarget, purpose: Purpose) {
         guard !phase.isBusy, purpose != .hold, purpose != .pair else { return }
         var delay: TimeInterval = 0
         if active, self.purpose == .hold {
+            if canKeepSession(for: target, work: purpose) {
+                begin(target, purpose, reuse: true)
+                return
+            }
             endHold()
             holdState = .connecting
             // As in reconnect(): give iOS a moment to drop the old connection.
@@ -451,7 +486,7 @@ final class BandLink: NSObject, ObservableObject {
             if holding { endHold() }
             return
         }
-        if holding, self.target?.id == target.id { return }
+        if holding, self.target?.hasSamePairing(as: target) == true { return }
         holdState = .connecting
         if holding {
             endHold()
@@ -470,27 +505,33 @@ final class BandLink: NSObject, ObservableObject {
         sendCommand(command, encrypted: true)
     }
 
-    private func begin(_ target: BandTarget, _ purpose: Purpose, delay: TimeInterval = 0, mac: MacSession? = nil) {
+    private func begin(_ target: BandTarget, _ purpose: Purpose, delay: TimeInterval = 0,
+                       mac: MacSession? = nil, reuse: Bool = false) {
         run += 1
         let thisRun = run
         self.target = target
         self.purpose = purpose
         self.mac = mac
+        pulse = SyncPulse()
+        receipt = MessageReceipt()
+        bindProbeAnswered = false
         bandID = target.id
         if purpose != .hold {
             // A held session leaves what the screens show as it was.
             stats = nil
             battery = nil
-            deviceState = nil
+            if !reuse { deviceState = nil }
         }
-        peripheral = nil
-        resetConnection()
-        authed = false
+        if !reuse {
+            peripheral = nil
+            resetConnection()
+            authed = false
+            connectedOnce = false
+            keyIndex = 0
+        }
         finishing = false
         realtimeOn = false
-        connectedOnce = false
         macBindTimer += 1
-        keyIndex = 0
         fileStage = .idle
         todayIDs = []
         fileQueue = []
@@ -505,6 +546,16 @@ final class BandLink: NSObject, ObservableObject {
         factoryDumps = []
         active = true
         note("— \(mac == nil ? "" : "mac ")\(purpose.label): \(target.name), \(target.keys.count) key(s)")
+
+        if reuse {
+            note("using the open session")
+            if purpose == .sync {
+                sendCommand(MiAuth.clockCommand(is24Hour: MiAuth.phoneUses24Hour), encrypted: true)
+                sendCommand(MiAuth.systemGet(78), encrypted: true)
+            }
+            runAuthenticatedWork()
+            return
+        }
 
         // A held session's time limit starts when it connects: it may wait for the band (locate).
         if purpose != .hold {
@@ -680,17 +731,14 @@ final class BandLink: NSObject, ObservableObject {
         connect(known)
     }
 
-    /// A Mac session takes delegate calls only from the peripheral it connected, and only while
-    /// that connection is up: a call still on its way from an earlier connection or from another
-    /// band is dropped. An iOS session is never stale here; its own guards apply.
+    /// Only the peripheral of the current, open connection may deliver events.
     private func isStale(_ p: CBPeripheral) -> Bool {
-        mac != nil && !(p === peripheral && linkUp)
+        p !== peripheral || !linkUp
     }
 
-    /// Whether a value or a notification state is for this connection's subscription. A new
-    /// connection has new characteristic objects, so a Mac session wants the very object.
+    /// A reconnect creates new characteristic objects, even on the same peripheral.
     private func isSubscribed(_ characteristic: CBCharacteristic, _ known: CBCharacteristic?) -> Bool {
-        mac == nil || characteristic === known
+        characteristic === known
     }
 
     /// Runs one step of the probe or pairing and does what it says: status, writes, the wait for
@@ -750,7 +798,10 @@ final class BandLink: NSObject, ObservableObject {
             note("hold: waiting for Bluetooth")
             return
         case .disconnected where wasOpen:
-            // Out of range, most likely: locate leaves a pending connection, so this doesn't poll.
+            if central.state == .poweredOn, let target = holdTarget, knownPeripheral() != nil {
+                begin(target, .hold)
+                return
+            }
             delay = 1
         case .wrongKey:
             delay = 300
@@ -762,26 +813,46 @@ final class BandLink: NSObject, ObservableObject {
         scheduleHold(in: delay)
     }
 
+    #if os(iOS)
+    func verifiedAccessory(_ id: UUID) -> UUID? {
+        guard central.state == .poweredOn, let identifier = authenticatedDevices[id],
+              central.retrieveConnectedPeripherals(withServices: [Self.fe95]).contains(where: { $0.identifier == identifier })
+        else { return nil }
+        return identifier
+    }
+
+    func sharingState(for id: UUID) -> SharingState {
+        guard central.state == .poweredOn else { return .offline }
+        guard let identifier = authenticatedDevices[id] ?? Self.savedPeripheral(id) else { return .unknown }
+        let connected = central.retrieveConnectedPeripherals(withServices: [Self.fe95])
+        let accessory = connected.first { $0.identifier == identifier }
+        return SharingState(bluetooth: true, authorized: accessory?.ancsAuthorized)
+    }
+    #endif
+
+    private static func savedPeripheral(_ id: UUID) -> UUID? {
+        UserDefaults.standard.string(forKey: "peripheral.\(id.uuidString)").flatMap(UUID.init)
+    }
+
     /// The band this phone connected to before, by its CoreBluetooth identifier, for a pending
     /// connection while iOS has no connection to it.
     private func knownPeripheral() -> CBPeripheral? {
-        guard let id = target?.id,
-              let stored = UserDefaults.standard.string(forKey: "peripheral.\(id.uuidString)"),
-              let uuid = UUID(uuidString: stored) else { return nil }
+        guard let target, let uuid = target.pairedPeripheral ?? Self.savedPeripheral(target.id) else { return nil }
         return central.retrievePeripherals(withIdentifiers: [uuid]).first
     }
 
     /// Cheap check, no session: which of these bands is connected to the phone at the moment.
     func refreshNearby(_ bands: [(id: UUID, suffix: String?)]) {
         guard central.state == .poweredOn else {
-            nearby = []
+            if !nearby.isEmpty { nearby = [] }
             return
         }
         let connected = central.retrieveConnectedPeripherals(withServices: [Self.fe95]).compactMap { $0.name?.uppercased() }
-        nearby = Set(bands.compactMap { band in
+        let matches: Set<UUID> = Set(bands.compactMap { band in
             guard let suffix = band.suffix, connected.contains(where: { $0.hasSuffix(suffix) }) else { return nil }
             return band.id
         })
+        if nearby != matches { nearby = matches }
     }
 
     // MARK: finding the band
@@ -789,6 +860,19 @@ final class BandLink: NSObject, ObservableObject {
     private func locate(_ thisRun: Int) {
         guard run == thisRun, active else { return }
         stage = .searching
+        if let p = restored {
+            restored = nil
+            if mac == nil, let target,
+               (target.selectedPeripheral ?? target.pairedPeripheral ?? Self.savedPeripheral(target.id)) == p.identifier,
+               p.state == .connected || p.state == .connecting {
+                peripheral = p
+                p.delegate = self
+                stage = .connecting
+                if p.state == .connected { startDiscovery(p) }
+                return
+            }
+            central.cancelPeripheralConnection(p)
+        }
         if let channel = mac?.server, channel.transferAddress != nil, let target {
             if let current = central.retrieveConnectedPeripherals(withServices: [Self.fe95]).first(where: { $0.identifier == target.id }) {
                 connect(current)
@@ -848,9 +932,6 @@ final class BandLink: NSObject, ObservableObject {
         p.delegate = self
         stage = .connecting
         mac?.server?.progress(String(localized: "Opening the Bluetooth connection…"))
-        if mac == nil, let id = target?.id {
-            UserDefaults.standard.set(p.identifier.uuidString, forKey: "peripheral.\(id.uuidString)")
-        }
         central.connect(p, options: nil)
     }
 
@@ -914,6 +995,12 @@ final class BandLink: NSObject, ObservableObject {
     private func didAuthenticate() {
         authed = true
         loggedIn = true
+        if mac == nil, let id = target?.id, let identifier = peripheral?.identifier {
+            UserDefaults.standard.set(identifier.uuidString, forKey: "peripheral.\(id.uuidString)")
+            #if os(iOS)
+            authenticatedDevices[id] = identifier
+            #endif
+        }
         if let target, let selected = target.selectedPeripheral, selected == peripheral?.identifier {
             UserDefaults.standard.set(selected.uuidString, forKey: "pairedPeripheral.\(target.id.uuidString)")
         }
@@ -954,6 +1041,18 @@ final class BandLink: NSObject, ObservableObject {
             note("auth ok → holding the session")
             return
         }
+        runAuthenticatedWork()
+    }
+
+    private func runAuthenticatedWork() {
+        if case .notification(let command) = purpose {
+            stage = .reading
+            if transport == .v2 { receipt.expect(seq) }
+            sendCommand(command, encrypted: true)
+            purpose = .notification(Data())
+            after(transport == .v2 ? 5 : 2, run) { [weak self] in self?.finish() }
+            return
+        }
         if case .send(let commands) = purpose {
             stage = .reading
             note("auth ok → sending \(commands.count) command(s)")
@@ -967,13 +1066,15 @@ final class BandLink: NSObject, ObservableObject {
         let resuming = purpose == .sync && fileStage == .fetching
         note(resuming ? "auth ok → next file" : "auth ok → battery + live stats")
         sendCommand(MiAuth.batteryCommand(), encrypted: true)
-        sendCommand(MiAuth.realtimeCommand(start: true), encrypted: true)
-        realtimeOn = true
         if resuming {
+            _ = pulse.update(filesDone: false, timedOut: true)
             fetchNextFile()
             return  // the first connection's time limit still runs
         }
+        sendCommand(MiAuth.realtimeCommand(start: true), encrypted: true)
+        realtimeOn = true
         if purpose == .sync {
+            after(SyncPulse.budget, run) { [weak self] in self?.finishSyncIfDone(timedOut: true) }
             fileStage = .listingToday
             note("→ today's file list")
             sendCommand(MiAuth.activityListCommand(today: true), encrypted: true)
@@ -1066,14 +1167,14 @@ final class BandLink: NSObject, ObservableObject {
             if purpose == .check, stats != nil { finish() }
 
         case (8, 47):
-            guard let live = MiAuth.liveStats(command) else { return }
+            guard realtimeOn, !finishing, let live = MiAuth.liveStats(command) else { return }
             // The first of a session whole: fields 3 and 5 are read on AstroBox's names only.
             if stats == nil { note("← 8/47 live \(hex(lastCommandBody))") }
             stats = live
             emit(.live(live))
             switch purpose {
             case .check where battery != nil: finish()
-            case .sync where live.heartRate > 10: finishSyncIfDone()
+            case .sync: finishSyncIfDone()
             default: break
             }
 
@@ -1294,18 +1395,21 @@ final class BandLink: NSObject, ObservableObject {
     }
 
     /// A sync ends once its files are in and a heart-rate reading has arrived (or the limit hits).
-    private func finishSyncIfDone() {
-        guard purpose == .sync else { return }
-        let filesDone = fileStage == .done || fileStage == .idle
-        if filesDone, (stats?.heartRate ?? 0) > 10 { finish() }
-        if filesDone, fileStage == .done, stats != nil {
-            // files finished; give the pulse a few seconds, then end anyway
-            let thisRun = run
-            after(8, thisRun) { [weak self] in
-                guard let self, self.active, self.purpose == .sync else { return }
-                self.finish()
-            }
+    private func finishSyncIfDone(timedOut: Bool = false) {
+        guard purpose == .sync, active, !finishing else { return }
+        switch pulse.update(filesDone: fileStage == .done, valid: stats?.validPulse != nil, timedOut: timedOut) {
+        case .wait: break
+        case .finish: finish()
+        case .stopStream: stopRealtime()
+        case .armGrace:
+            after(SyncPulse.grace, run) { [weak self] in self?.finishSyncIfDone(timedOut: true) }
         }
+    }
+
+    private func stopRealtime() {
+        guard loggedIn, realtimeOn else { return }
+        realtimeOn = false
+        sendCommand(MiAuth.realtimeCommand(start: false), encrypted: true)
     }
 
     private func emit(_ draft: SampleDraft) {
@@ -1348,16 +1452,18 @@ final class BandLink: NSObject, ObservableObject {
         after(1.0, thisRun) { [weak self] in self?.locate(thisRun) }
     }
 
-    /// Stops the live stream, then releases the channel.
+    /// Return a healthy V2 channel to the hold only after reporting the original purpose.
     private func finish() {
         guard active, !finishing else { return }
         finishing = true
-        if authed, realtimeOn { sendCommand(MiAuth.realtimeCommand(start: false), encrypted: true) }
+        stopRealtime()
         let thisRun = run
         after(0.4, thisRun) { [weak self] in
-            guard let self else { return }
+            guard let self, self.active else { return }
             let outcome: Outcome = self.mac?.bind?.outcome ?? (self.authed || self.bindProbeAnswered ? self.completion() : .failed(.notRead))
-            self.release()
+            let keep = outcome == .complete && self.canKeepSession(for: self.holdTarget, work: self.purpose)
+            if !keep { self.release() }
+            self.lastCompletedToken = thisRun
             switch outcome {
             case .complete: self.stage = .done
             case .partial(let reason): self.stage = .partial(reason)
@@ -1366,13 +1472,29 @@ final class BandLink: NSObject, ObservableObject {
             self.note("result: \(outcome.label)")
             self.lastOutcome = outcome
             if let id = self.target?.id { self.onFinish?(id, outcome) }
-            self.resumeHold()
+            guard self.run == thisRun else { return }
+            if keep, let hold = self.holdTarget, self.target?.hasSamePairing(as: hold) == true {
+                self.run += 1
+                self.purpose = .hold
+                self.finishing = false
+                self.fileStage = .idle
+                self.stage = .reading
+                self.holdFailures = 0
+                if self.holdState != .connected { self.holdState = .connected }
+                self.note("returned to held session")
+            } else {
+                if keep { self.release() }
+                self.resumeHold()
+            }
         }
     }
 
     /// An authenticated session: complete unless it was a sync whose file list never came or
     /// whose files did not all arrive (skipped, corrupt, or cut off by the time limit or a stop).
     private func completion() -> Outcome {
+        if case .notification = purpose, !receipt.confirmed {
+            return .partial(String(localized: "Sent without confirmation. Check the band before retrying."))
+        }
         if case .inventory = purpose, inventorySession?.confirmed != true {
             return .failed(.appInventory(String(localized: "No confirmation from the band. Refresh the list.")))
         }
@@ -1420,6 +1542,7 @@ final class BandLink: NSObject, ObservableObject {
             return
         }
         release()
+        lastCompletedToken = run
         stage = .failed(error.message)
         lastOutcome = .failed(error)
         if let id = target?.id { onFinish?(id, .failed(error)) }
@@ -1428,6 +1551,8 @@ final class BandLink: NSObject, ObservableObject {
 
     /// Hands the channel back to Mi Fitness.
     private func release() {
+        if case .notification = purpose { purpose = .notification(Data()) }
+        sentFrames.removeAll()
         active = false
         faceDeadline?.cancel()
         faceDeadline = nil
@@ -1440,6 +1565,7 @@ final class BandLink: NSObject, ObservableObject {
             unsubscribe(p)
             central.cancelPeripheralConnection(p)
         }
+        peripheral = nil
         note("channel released")
     }
 
@@ -1530,6 +1656,11 @@ final class BandLink: NSObject, ObservableObject {
                 send(MiFrame.encode(kind: MiFrame.kindAck, seq: packet.seq, payload: Data()))
                 decode(packet)
             case MiFrame.kindAck:
+                if case .notification = purpose, receipt.receive(packet.seq) {
+                    sentFrames[packet.seq] = nil
+                    finish()
+                    continue
+                }
                 guard !finishing, faceSession?.pendingSequence == packet.seq else { continue }
                 if let next = faceSession?.acknowledge(packet.seq) {
                     sendFaceAction(next)
@@ -1979,6 +2110,15 @@ extension BandLink: CBCentralManagerDelegate {
     func centralManager(_ central: CBCentralManager, willRestoreState dict: [String: Any]) {
         let restored = (dict[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral]) ?? []
         note("restored by iOS with \(restored.count) band(s)")
+        let saved = holdTarget.flatMap { $0.pairedPeripheral ?? Self.savedPeripheral($0.id) }
+        for p in restored {
+            if p.identifier == saved {
+                self.restored = p
+                p.delegate = self
+            } else {
+                central.cancelPeripheralConnection(p)
+            }
+        }
     }
 
     func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral,
@@ -2007,7 +2147,12 @@ extension BandLink: CBCentralManagerDelegate {
     }
 
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
-        guard active, peripheral == self.peripheral else { return }
+        guard active, peripheral === self.peripheral, stage == .connecting else { return }
+        startDiscovery(peripheral)
+    }
+
+    private func startDiscovery(_ peripheral: CBPeripheral) {
+        stage = .authenticating
         note("connected")
         connectedOnce = true
         linkUp = true
@@ -2024,7 +2169,7 @@ extension BandLink: CBCentralManagerDelegate {
     }
 
     func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
-        guard active, peripheral == self.peripheral else { return }
+        guard active, peripheral === self.peripheral, stage == .connecting else { return }
         fail(.connectionFailure(error))
     }
 
@@ -2062,7 +2207,8 @@ extension BandLink: CBPeripheralDelegate {
         tx = found.first { $0.uuid == Self.txUUID }
         if let rx, tx != nil {
             transport = .v2
-            peripheral.setNotifyValue(true, for: rx)
+            if rx.isNotifying { startSession() }
+            else { peripheral.setNotifyValue(true, for: rx) }
             return
         }
         if case .inventory = purpose {
@@ -2130,7 +2276,7 @@ extension BandLink: CBPeripheralDelegate {
     }
 
     func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
-        guard !isStale(peripheral), let value = characteristic.value else { return }
+        guard active, !isStale(peripheral), let value = characteristic.value else { return }
         switch transport {
         case .v2:
             if characteristic.uuid == Self.rxUUID, isSubscribed(characteristic, rx) { receive(value) }
@@ -2143,7 +2289,7 @@ extension BandLink: CBPeripheralDelegate {
     }
 
     func peripheralIsReady(toSendWriteWithoutResponse peripheral: CBPeripheral) {
-        guard !isStale(peripheral) else { return }
+        guard active, !isStale(peripheral) else { return }
         pump()
     }
 }

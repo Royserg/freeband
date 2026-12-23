@@ -31,11 +31,11 @@ extension AppModel {
             MainActor.assumeIsolated {
                 guard let model = AppModel.shared else { return task.setTaskCompleted(success: false) }
                 model.scheduleBackgroundRefresh()
-                task.expirationHandler = { Task { @MainActor in AppModel.shared?.stop() } }
-                Task {
-                    await model.backgroundSync("background refresh")
-                    task.setTaskCompleted(success: true)
+                let work = Task {
+                    let success = await model.backgroundSync("background refresh")
+                    task.setTaskCompleted(success: success && !Task.isCancelled)
                 }
+                task.expirationHandler = { work.cancel() }
             }
         }
     }
@@ -44,7 +44,8 @@ extension AppModel {
         guard !isDemo else { return }
         let request = BGAppRefreshTaskRequest(identifier: Self.backgroundRefreshID)
         request.earliestBeginDate = Date().addingTimeInterval(Self.backgroundSyncAfter)
-        try? BGTaskScheduler.shared.submit(request)
+        do { try BGTaskScheduler.shared.submit(request) }
+        catch { link.note("background refresh scheduling unavailable") }
     }
 
     /// With Stay connected on, Bluetooth events wake the app: the held session opening (the band
@@ -60,37 +61,56 @@ extension AppModel {
     }
 
     /// Syncs the selected band if its last complete sync is old. Returns when the session ended.
-    func backgroundSync(_ reason: String, now: Date = Date()) async {
-        guard !isDemo, UserDefaults.standard.bool(forKey: "onboarded"), let band = selectedBand(), !link.phase.isBusy else { return }
-        guard Self.backgroundSyncDue(lastSync: band.lastSyncAt, lastAttempt: lastBackgroundSync, now: now) else { return }
+    @discardableResult
+    func backgroundSync(_ reason: String, now: Date = Date()) async -> Bool {
+        guard !Task.isCancelled, Self.shared === self, !isDemo, UserDefaults.standard.bool(forKey: "onboarded"),
+              let band = selectedBand(), !link.phase.isBusy else { return false }
+        guard Self.backgroundSyncDue(lastSync: band.lastSyncAt, lastAttempt: lastBackgroundSync, now: now) else { return true }
+        guard start(band, .sync) else { return false }
+        let token = link.sessionToken
         lastBackgroundSync = now
         link.note("background sync: \(reason)")
-        start(band, .sync)
-        await finishInBackground()
+        return await finishInBackground(token)
     }
 
     /// The morning summary: once a day, the first time a sync that ran in the background brings
     /// today's scores, a notification says how the day starts. Nothing while the app is in front
     /// (the scores are on screen) and nothing unless notifications are allowed (Stay connected
     /// asks for them).
-    func notifyMorningSummary(_ bandID: UUID) {
-        guard !isDemo, UIApplication.shared.applicationState != .active else { return }
+    func notifyMorningSummary(_ bandID: UUID) async {
+        guard !isDemo, Self.shared === self, UIApplication.shared.applicationState == .background else { return }
         let today = DayKey.current(Date()).index
-        guard UserDefaults.standard.integer(forKey: "morningSummaryDay") != today else { return }
+        let lastAccepted = UserDefaults.standard.object(forKey: "morningSummaryDay") as? Int
+        guard summaryDelivery.begin(day: today, lastAccepted: lastAccepted) else { return }
+        var accepted = false
+        defer {
+            if let day = summaryDelivery.finish(accepted: accepted) {
+                UserDefaults.standard.set(day, forKey: "morningSummaryDay")
+            }
+        }
+        let center = UNUserNotificationCenter.current()
+        let status = await center.notificationSettings().authorizationStatus
+        guard [.authorized, .provisional, .ephemeral].contains(status),
+              Self.shared === self, UIApplication.shared.applicationState == .background,
+              DayKey.current().index == today else { return }
         let scores = try? context.fetch(FetchDescriptor<DailyScore>(predicate: #Predicate { $0.bandID == bandID && $0.dayIndex == today }))
         guard let score = scores?.first, score.recoveryScore != nil || score.sleepScore != nil else { return }
-        UserDefaults.standard.set(today, forKey: "morningSummaryDay")
         let content = UNMutableNotificationContent()
         content.title = score.recoveryScore.map { DayVerdict(recovery: Double($0)).word }
             ?? score.sleepScore.map { ScoreBand.sleep(Double($0)).word } ?? ""
         content.body = [score.recoveryScore.map { "\(ScoreKind.recovery.name) \($0)" }, score.sleepScore.map { "\(ScoreKind.sleep.name) \($0)" }]
             .compactMap { $0 }.joined(separator: " · ")
-        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "morning-summary", content: content, trigger: nil))
+        do {
+            try await center.add(UNNotificationRequest(identifier: "morning-summary", content: content, trigger: nil))
+            accepted = true
+        } catch {
+            link.note("morning summary unavailable, retry on next sync")
+        }
     }
 
 
     func writeBackSleep(_ bandID: UUID) {
-        guard !isDemo, UserDefaults.standard.bool(forKey: Self.sleepToBandKey), let band = band(bandID) else { return }
+        guard !isDemo, UserDefaults.standard.bool(forKey: Self.sleepToBandKey) else { return }
         let today = DayKey.current(Date()).index
         let nights = (try? context.fetch(FetchDescriptor<SleepRecord>(
             predicate: #Predicate { $0.bandID == bandID && $0.dayIndex == today && !$0.isNap }))) ?? []
@@ -102,12 +122,18 @@ extension AppModel {
         let section = SleepResultSection(bedTime: night.bedTime, wakeTime: night.wakeTime, tzQuarterHours: night.tzOffsetMinutes / 15,
                                          minutesAsleep: asleep, averageHeartRate: metrics?.hrAverage.map { Int($0.rounded()) },
                                          averageSpO2: metrics?.spo2Average.map { Int($0.rounded()) }, extra: nil)
+        let wake = night.wakeTime.timeIntervalSince1970
+        let token = link.lastCompletedToken
         // After the session that just ended has let go of the band.
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
-            guard let self, !self.link.phase.isBusy else { return }
+            guard let self, Self.shared === self, !self.link.phase.isBusy, self.link.lastCompletedToken == token,
+                  UserDefaults.standard.bool(forKey: Self.sleepToBandKey), let band = self.band(bandID) else { return }
+            self.sleepWriteBack = (bandID, wake)
+            guard self.start(band, .send([MiAuth.sleepResultCommand([section])])) else {
+                self.sleepWriteBack = nil
+                return
+            }
             self.link.note("sleep summary → band: \(asleep) min asleep")
-            self.sleepWriteBack = (bandID, night.wakeTime.timeIntervalSince1970)
-            self.start(band, .send([MiAuth.sleepResultCommand([section])]))
         }
     }
 
@@ -116,22 +142,42 @@ extension AppModel {
         return now.timeIntervalSince(lastAttempt) >= backgroundSyncRetry
     }
 
-    /// Keeps the app running until the session ends. When iOS's time runs out first, the session
-    /// stops: the files that arrived are kept and the rest come with the next sync.
-    func finishInBackground() async {
-        endSyncBackgroundTask()
-        syncBackgroundTask = UIApplication.shared.beginBackgroundTask(withName: "Sync") { [weak self] in
-            self?.stop()
-            self?.endSyncBackgroundTask()
+    private func ownsSession(_ token: Int) -> Bool {
+        SessionPolicy.owns(token, current: link.sessionToken, busy: link.phase.isBusy)
+    }
+
+    @discardableResult
+    func waitForSession(_ token: Int) async -> BandLink.Outcome? {
+        guard !Task.isCancelled else { return nil }
+        guard ownsSession(token) else { return link.lastCompletedToken == token ? link.lastOutcome : nil }
+        let result = link.$lastOutcome.filter { [link] _ in link.lastCompletedToken == token }
+        for await outcome in result.values { return outcome }
+        return nil
+    }
+
+    /// A scene transition can join the refresh handler's work. Only its owner may expire it.
+    @discardableResult
+    func finishInBackground(_ token: Int) async -> Bool {
+        guard ownsSession(token), protectedRun != token else {
+            return await waitForSession(token) == .complete
         }
-        try? await Task.sleep(for: .milliseconds(300))
-        while link.phase.isBusy { try? await Task.sleep(for: .milliseconds(300)) }
-        // A held session opens again 2 s after another session ends, on a timer.
-        try? await Task.sleep(for: .seconds(3))
         endSyncBackgroundTask()
+        protectedRun = token
+        syncBackgroundTask = UIApplication.shared.beginBackgroundTask(withName: "Sync") { [weak self] in
+            guard let self, self.protectedRun == token else { return }
+            if self.ownsSession(token) { self.stop() }
+            self.endSyncBackgroundTask()
+        }
+        let outcome = await waitForSession(token)
+        if Task.isCancelled, ownsSession(token) { stop() }
+        // A released channel takes two seconds to reopen. A sleep write-back can start meanwhile.
+        if !Task.isCancelled, protectedRun == token { try? await Task.sleep(for: .seconds(3)) }
+        if protectedRun == token { endSyncBackgroundTask() }
+        return !Task.isCancelled && outcome == .complete
     }
 
     func endSyncBackgroundTask() {
+        protectedRun = nil
         guard syncBackgroundTask != .invalid else { return }
         UIApplication.shared.endBackgroundTask(syncBackgroundTask)
         syncBackgroundTask = .invalid

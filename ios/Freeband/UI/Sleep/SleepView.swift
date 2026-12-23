@@ -84,17 +84,21 @@ struct SleepNightScreen: View {
                     .disabled(index >= nights.count - 1)
             }
         }
-        let asleep = metrics?.totalSleepMinutes ?? Double(night.totalSleepMinutes ?? 0)
+        let asleep = metrics?.totalSleepMinutes ?? night.totalSleepMinutes.map(Double.init)
+        let layout = dynamicTypeSize >= .xLarge
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: FBSpace.m))
+            : AnyLayout(HStackLayout(spacing: FBSpace.m))
         NavigationLink(value: Route.score(.sleep, day: day.index)) {
             Card(padding: FBSpace.m) {
-                HStack(alignment: .center, spacing: FBSpace.m) {
+                layout {
                     ScoreArc(kind: .sleep, value: history.score(.sleep, day), style: .hero)
                     VStack(alignment: .leading, spacing: FBSpace.xs) {
                         VStack(alignment: .leading, spacing: 0) {
-                            Text(FBFormat.duration(minutes: asleep))
+                            Text("Time asleep").textStyle(.subhead).foregroundStyle(.textSecondary)
+                            Text(asleep.map { FBFormat.duration(minutes: $0) } ?? "–")
                                 .textStyle(.figureM)
-                                .foregroundStyle(.textPrimary)
-                                .accessibilityLabel(Text("Slept \(FBFormat.duration(minutes: asleep))"))
+                                .foregroundStyle(asleep == nil ? Color.textTertiary : Color.textPrimary)
+                                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.75)
                             Text(spanLine(night: night, metrics: metrics))
                                 .textStyle(.subhead)
                                 .foregroundStyle(.textSecondary)
@@ -109,26 +113,31 @@ struct SleepNightScreen: View {
             }
         }
         .buttonStyle(.plain)
+        let hr = night.heartRatePoints
+        let segments = night.hypnogramSegments
+        if !segments.isEmpty {
+            VStack(alignment: .leading, spacing: FBSpace.xs) {
+                SectionHeader(title: String(localized: "Stages"))
+                Card { Hypnogram(segments: segments, pulse: hr).id(day) }
+            }
+        } else {
+            Footnote(String(localized: "No stages for this night."))
+        }
+
         let need = Double(Profile.load().sleepNeed)
         let napMinutes = history.napMinutes(day)
         if let metrics {
             NightReviewCard(notes: Analysis.nightNotes(metrics, napMinutes: napMinutes, sleepNeedMinutes: need), napped: napMinutes > 0)
         }
-        VStack(alignment: .leading, spacing: FBSpace.xs) {
-            SectionHeader(title: String(localized: "Sleep need"))
-            SleepNeedCard(slept: asleep, naps: napMinutes, need: need,
-                          debt: Analysis.sleepDebt(slept: lastNights(day), sleepNeedMinutes: need))
-        }
-        .id("need")
-        let segments = night.hypnogramSegments
-        if !segments.isEmpty {
+        if let asleep {
             VStack(alignment: .leading, spacing: FBSpace.xs) {
-                SectionHeader(title: String(localized: "Stages"))
-                Card { Hypnogram(segments: segments) }
+                SectionHeader(title: String(localized: "Sleep need"))
+                SleepNeedCard(slept: asleep, naps: napMinutes, need: need,
+                              debt: Analysis.sleepDebt(slept: lastNights(day), sleepNeedMinutes: need))
             }
+            .id("need")
         }
 
-        let hr = night.heartRatePoints
         if hr.count > 1 {
             let values = hr.map(\.value)
             let minimum = metrics?.hrMinimum ?? values.min() ?? 0
@@ -140,8 +149,11 @@ struct SleepNightScreen: View {
             }
         }
 
-        NightHRVSection(night: night, value: result?.hrv?.rmssd)
-            .id("hrv")
+        VStack(alignment: .leading, spacing: FBSpace.xs) {
+            NightHRVSection(night: night, value: result?.hrv?.rmssd)
+            hrvComparison(day)
+        }
+        .id("hrv")
 
         let spo2 = night.spo2Points
         if spo2.count > 1 {
@@ -178,6 +190,23 @@ struct SleepNightScreen: View {
         Footnote(sourceNote(night: night, result: result))
     }
 
+    @ViewBuilder private func hrvComparison(_ day: DayKey) -> some View {
+        let current = history.value(.hrv, on: day)
+        let earlier = (1...Baseline.lookbackDays).compactMap { history.value(.hrv, on: day.adding(days: -$0)) }
+        if current != nil || !earlier.isEmpty {
+            let reference = Analysis.range(current, previous: earlier, floor: .hrv, bounds: 0...Double.greatestFiniteMagnitude)
+            NavigationLink(value: Route.trend(.hrv, day: day.index)) {
+                Card {
+                    VStack(alignment: .leading, spacing: FBSpace.xs) {
+                        SectionHeader(title: String(localized: "Nightly HRV"), trailing: String(localized: "Compare nights"))
+                        ReferenceLegend(reference: reference, date: day.date)
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
     /// Each of the last days' sleep with its naps, as the sleep debt insight counts them.
     private func lastNights(_ day: DayKey) -> [Double] {
         (0 ..< Insights.debtNights).compactMap { back in
@@ -211,11 +240,6 @@ struct SleepNightScreen: View {
         return parts.joined(separator: " · ")
     }
 
-    private func scoreValue(_ day: DayKey) -> String {
-        guard let score = history.score(.sleep, day) else { return String(localized: "No score") }
-        return "\(ScoreKind.sleep.format(score)) · \(ScoreBand.sleep(score).word)"
-    }
-
     private func sourceNote(night: SleepRecord, result: DayScoreResult?) -> String {
         let source = night.kind == "stages" ? String(localized: "From the band's sleep stages file.")
                                             : String(localized: "From the band's sleep file.")
@@ -233,14 +257,14 @@ struct NightPoint: Identifiable {
 
 extension SleepRecord {
     var heartRatePoints: [NightPoint] {
-        guard let hrStart else { return [] }
+        guard let hrStart, hrIntervalSeconds > 0 else { return [] }
         return hrValues.enumerated().compactMap { i, v in
             ValidRange.hr(Int(v)).map { NightPoint(date: hrStart.addingTimeInterval(TimeInterval(i * hrIntervalSeconds)), value: Double($0)) }
         }
     }
 
     var spo2Points: [NightPoint] {
-        guard let spo2Start else { return [] }
+        guard let spo2Start, spo2IntervalSeconds > 0 else { return [] }
         return spo2Values.enumerated().compactMap { i, v in
             ValidRange.spo2(Int(v)).map { NightPoint(date: spo2Start.addingTimeInterval(TimeInterval(i * spo2IntervalSeconds)), value: Double($0)) }
         }

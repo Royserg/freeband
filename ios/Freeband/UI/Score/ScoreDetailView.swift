@@ -47,12 +47,16 @@ struct ScoreDetailView: View {
                     strainExtras(strain)
                 }
 
+                ScoreMovement(history: history, day: day, kind: kind)
                 contributors
 
-                if kind == .sleep, let night = history.mainSleep(day), !night.hypnogramSegments.isEmpty {
+                if kind == .sleep, let night = history.mainSleep(day) {
+                    let segments = night.hypnogramSegments
                     VStack(alignment: .leading, spacing: FBSpace.xs) {
                         SectionHeader(title: String(localized: "The night"))
-                        Card { Hypnogram(segments: night.hypnogramSegments, showsTable: false) }
+                        if !segments.isEmpty {
+                            Card { Hypnogram(segments: segments, showsTable: false) }
+                        }
                         ListCard {
                             NavigationLink(value: Route.night(day: day.index)) {
                                 ListRow(title: String(localized: "Open night"), showsDivider: false)
@@ -63,7 +67,9 @@ struct ScoreDetailView: View {
                 }
 
                 Card {
-                    TrendChart(metric: kind.trendMetric, points: history.points(kind.trendMetric, ending: day), range: $range)
+                    TrendChart(metric: kind.trendMetric,
+                               points: history.points(kind.trendMetric, ending: day, days: 2 * range.rawValue),
+                               range: $range)
                 }
 
                 ListCard {

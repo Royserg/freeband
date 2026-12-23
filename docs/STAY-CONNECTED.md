@@ -45,12 +45,12 @@ Mi Fitness can ring the phone because it keeps a session open in the background.
   - **Audio.** The `audio` background mode, with an `AVAudioSession` in the `.playback` category, plays with the ring/silent switch on, at the media volume. A non-mixable session can't be activated from the background, so the session uses `.duckOthers`, which mixes with other audio and lowers it.
   - **A local notification with a sound.** This follows the silent switch and Focus. Critical Alerts would get past both, but need an entitlement from Apple.
 
-## 4. Freeband's design
+## 4. Monoband's design
 
 - **The setting.** Stay connected (Band tab) is off by default and applies to the selected band.
 - **The held session.** It authenticates like any session and sets the clock. It reads the device info and worn state, then stays open with no time limit and no polling. Battery and live stats are left to the sync, so a held session adds no records.
-- **Other sessions.** Sync, Notify, Live HR and the key check pause the hold. Freeband lets go of the held session and waits 1 s. It then runs the session as before and opens the hold again 2 s after that session ends.
-- **Going to the background.** With Stay connected on, the app asks iOS for up to 20 s more (a background task) and opens the hold right away if nothing else runs. The 2 s wait and the retries are timers, and a suspended app runs no timers (section 3). Once the hold has asked for its connection, Bluetooth events wake the app for the rest.
+- **Other sessions.** [CODE] Sync, commands and manual messages can use the authenticated V2 connection when the band, pairing and keys still match. Keep the transport sequence and retire the old session's deadlines. Return a healthy channel to the hold after success. Live HR, key checks, pairing, inventory and face transfers still use separate sessions. See [upstream session review](https://github.com/cobanov/freeband/blob/67c4332/docs/RELIABILITY.md) and `BandLink.swift` at `1c1554f`: 5–15, 430–463, 914–956, 1474–1488.
+- **Going to the background.** [CODE] A background task protects only the work that started it. Expiration must not stop a later session. On restoration, match the selected band's stored peripheral identifier and authenticate again. A lost known hold can leave a pending connection with iOS before suspension (section 3).
 - **When the hold drops.**
   - Disconnected, or not connected in iOS: Freeband opens it again right away. When iOS has no connection to the band, that is a pending connection to the band it knows (section 3), so nothing polls.
   - Any other failure: it retries after 10 s, 30 s, 1 min and 2 min, then every 5 min. A wrong key waits 5 min.
@@ -68,15 +68,22 @@ A sync used to run only with the app in front, and leaving the app stopped it. N
 
 - **Leaving the app.** A running sync, check or command finishes in the background: the app asks iOS for more time (a background task, about 30 s) and stops the session only when that runs out. Files that arrived are kept, the rest come with the next sync. Live HR still stops at once.
 - **Background refresh.** The app registers a background refresh task (`dev.cobanov.freeband.sync`, background mode `fetch`). iOS runs it when it chooses, more often for an app that is opened often; it is not a schedule. [iOS]
-- **The held session.** With Stay connected on, two Bluetooth events wake the app and start a sync: the held session opening (the band came back in range) and the band's state changing (`2/78`, `2/79`: put on, woke up, on the charger; [`CAPABILITIES.md`](CAPABILITIES.md) section 9.7). The sync pauses the hold like any other session.
+- **The held session.** With Stay connected on, two Bluetooth events wake the app and can start a sync: the held session opening (the band came back in range) and the band's state changing (`2/78`, `2/79`: put on, woke up, on the charger; [`CAPABILITIES.md`](CAPABILITIES.md) section 9.7).
 - **How often.** Only when the last complete sync is over an hour old, and at most one attempt in 15 minutes, so a band that can't be synced (Mi Fitness holds it, out of range) isn't asked on every event.
 - **The log.** `background sync: <reason>`, with the reason `background refresh`, `held session opened` or `band state changed`.
 
 Not checked on a band: whether a Band 10 sends `2/79` on an idle held session [UNVERIFIED], and how much of a sync fits in the time iOS gives [UNVERIFIED].
 
+### Pulse and notifications
+
+- [CODE] `MiProtocol.swift:379–415`, `Analytics/Series.swift:274–282` at `1c1554f`: `2/1` battery level is a percentage (0–100). `8/45` starts live totals; `8/46` stops them. For sync, stop on the first valid `8/47` pulse (30–220 bpm), after 12 s, or 8 s after the files finish, whichever comes first. Files have a separate deadline. Preserve other totals when pulse is absent; `live.heart_rate` remains 0 in that case ([API](API.md)). Live mode still has a two-minute limit.
+- [CODE] `BandLink.swift:1483–1487,1529–1556` at `1c1554f`: match a manual message to the V2 transport ACK by frame sequence. An ACK is not proof of a banner or vibration. V1 and missing ACKs remain unconfirmed. Do not automatically send the message again.
+- [CODE] [Apple's Core Bluetooth presentation](https://developer.apple.com/videos/play/wwdc2019/901/): `ancsAuthorized` concerns iPhone notification sharing, not Monoband's local alert permission. Only request sharing on a foreground tap for the connected accessory verified by login. A negative passive check is not proof of denial. Count the morning summary as submitted only when the notification center accepts it.
+- [UNVERIFIED] On a paired iPhone, check that a sync returns to Connected, Find Phone still rings, and a locked-phone alert reaches the band. Check the sharing prompt separately from the manual message receipt.
+
 ## 5. Limits
 
-- The band can only reach the phone while the hold is open. Find Phone doesn't work after the user swipes Freeband away, while Bluetooth is off, or while another session runs. In those cases the hold reopens within a few seconds when Freeband next runs.
+- The band can only reach the phone on an open channel. Force-quitting the app, disabling Bluetooth or starting a session that needs its own connection interrupts the hold.
 - Ringing is at the media volume. If that volume is at zero, only the notification and the vibration are left.
 - Mi Fitness can't sync while Stay connected is on.
 

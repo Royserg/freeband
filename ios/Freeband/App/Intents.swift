@@ -1,8 +1,7 @@
 import AppIntents
 import SwiftData
 
-// Siri and Shortcuts: the same actions as the Band tab. They open the app because
-// CoreBluetooth needs it running (there is no background Bluetooth mode yet).
+// Open Monoband to run each shortcut against the selected band.
 
 struct FindBandIntent: AppIntent {
     static var title: LocalizedStringResource = "Find band"
@@ -15,8 +14,10 @@ struct FindBandIntent: AppIntent {
             return .result(dialog: "There's no band in Monoband yet.")
         }
         guard band.supportsFind else { return .result(dialog: "\(band.shortName) can't vibrate on request.") }
-        model.findBand(band, start: true)
-        return .result(dialog: "\(band.shortName) is vibrating.")
+        guard let band = await model.waitForShortcut(band.id), model.findBand(band, start: true) else {
+            return .result(dialog: "Could not start. Check the band connection and try again.")
+        }
+        return .result(dialog: "Asking \(band.shortName) to vibrate.")
     }
 }
 
@@ -33,7 +34,9 @@ struct SendToBandIntent: AppIntent {
         guard let model = AppModel.shared, let band = model.selectedBand() else {
             return .result(dialog: "There's no band in Monoband yet.")
         }
-        model.notify(band, title: "Monoband", body: message)
+        guard let band = await model.waitForShortcut(band.id), model.notify(band, title: "Monoband", body: message) else {
+            return .result(dialog: "Could not start. Check the band connection and try again.")
+        }
         return .result(dialog: "Sending the notification to your band.")
     }
 }
@@ -48,7 +51,9 @@ struct SyncBandIntent: AppIntent {
         guard let model = AppModel.shared, let band = model.selectedBand() else {
             return .result(dialog: "There's no band in Monoband yet.")
         }
-        model.start(band, .sync)
+        guard let band = await model.waitForShortcut(band.id), model.start(band, .sync) else {
+            return .result(dialog: "Could not start. Check the band connection and try again.")
+        }
         return .result(dialog: "Syncing.")
     }
 }

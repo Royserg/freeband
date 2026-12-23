@@ -31,6 +31,8 @@ struct PeriodChange: Equatable, Sendable {
     /// Days of the period, and of the one before, that had a value.
     var days: Int
     var previousDays: Int
+    /// Oldest first. A day omitted from the mean stays a gap on the chart.
+    var daily: [Double?]
     /// Enough days to say something about the period.
     var settled: Bool { days >= Analysis.minDays }
     var delta: Double? {
@@ -198,15 +200,15 @@ enum Analysis {
             case .steps: d.steps
             }
         }
-        func mean(_ metric: ReviewMetric, _ period: [AnalysisDay]) -> (mean: Double?, days: Int) {
-            let values = period.compactMap { value(metric, $0) }
-            return (Stats.mean(values), values.count)
-        }
-
-        let finished = endingIsUnfinished ? current.filter { $0.day != ending } : current
         let changes = ReviewMetric.allCases.map { metric -> PeriodChange in
-            let now = mean(metric, metric == .strain || metric == .steps ? finished : current), before = mean(metric, previous)
-            return PeriodChange(metric: metric, current: now.mean, previous: before.mean, days: now.days, previousDays: before.days)
+            let daily = (0 ..< length).reversed().map { offset -> Double? in
+                if endingIsUnfinished && offset == 0 && (metric == .strain || metric == .steps) { return nil }
+                return byDay[ending.index - offset].flatMap { value(metric, $0) }
+            }
+            let measured = daily.compactMap { $0 }
+            let before = previous.compactMap { value(metric, $0) }
+            return PeriodChange(metric: metric, current: Stats.mean(measured), previous: Stats.mean(before),
+                                days: measured.count, previousDays: before.count, daily: daily)
         }
         func change(_ metric: ReviewMetric) -> PeriodChange { changes.first { $0.metric == metric }! }
 
@@ -303,5 +305,33 @@ enum Analysis {
         }
         return VitalRange(status: value < low ? .below : (value > high ? .above : .within),
                           median: baseline.median, low: low, high: high, days: baseline.count)
+    }
+}
+
+/// Each recorded day contributes once, even when a graph groups the days by week.
+struct TrendWindow {
+    let average: Double?
+    let count: Int
+    let change: Double?
+
+    init(_ series: [Double?], length: Int) {
+        let before = TrendWindow(series.dropLast(length).suffix(length))
+        self.init(series.suffix(length), previous: before)
+    }
+
+    init(_ days: ArraySlice<Double?>, previous: TrendWindow? = nil) {
+        var sum = 0.0, measured = 0
+        for case let value? in days where value.isFinite {
+            sum += value
+            measured += 1
+        }
+        count = measured
+        average = measured > 0 ? sum / Double(measured) : nil
+        if count >= Analysis.minDays, let previous, previous.count >= Analysis.minDays,
+           let average, let prior = previous.average {
+            change = average - prior
+        } else {
+            change = nil
+        }
     }
 }

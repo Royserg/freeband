@@ -25,20 +25,12 @@ enum TrendRange: Int, CaseIterable, Identifiable, Sendable {
     }
 }
 
-/// One day's value; nil is a day without data and breaks the line.
-struct TrendPoint: Identifiable, Hashable, Sendable {
-    let date: Date
-    let value: Double?
-
-    var id: Date { date }
-}
-
 enum TrendMark: Sendable { case line, bars }
 
-/// The metrics Trends shows, with their chart form: lines for scores, resting HR, SpO₂ and
-/// stress; bars for steps, sleep hours, strain and active minutes.
+/// The metrics Trends shows: lines for scores, resting HR, HRV, SpO₂ and stress;
+/// bars for steps, sleep hours, strain and active minutes.
 enum TrendMetric: String, CaseIterable, Identifiable, Sendable {
-    case recovery, sleepScore, strain, sleepHours, restingHeartRate, steps, bloodOxygen, stress, activeMinutes
+    case recovery, sleepScore, strain, sleepHours, restingHeartRate, hrv, steps, bloodOxygen, stress, activeMinutes
 
     var id: String { rawValue }
 
@@ -49,6 +41,7 @@ enum TrendMetric: String, CaseIterable, Identifiable, Sendable {
         case .strain: String(localized: "Strain")
         case .sleepHours: String(localized: "Sleep")
         case .restingHeartRate: String(localized: "Resting heart rate")
+        case .hrv: String(localized: "HRV")
         case .steps: String(localized: "Steps")
         case .bloodOxygen: String(localized: "Blood oxygen")
         case .stress: String(localized: "Stress")
@@ -60,6 +53,7 @@ enum TrendMetric: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .sleepHours: String(localized: "hours")
         case .restingHeartRate: String(localized: "bpm")
+        case .hrv: "ms"
         case .bloodOxygen: "%"
         case .activeMinutes: String(localized: "min")
         default: nil
@@ -78,7 +72,7 @@ enum TrendMetric: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .sleepScore, .sleepHours: .sleep
         case .strain, .steps, .activeMinutes: .activity
-        case .restingHeartRate: .heart
+        case .restingHeartRate, .hrv: .heart
         case .recovery, .bloodOxygen, .stress: .textPrimary
         }
     }
@@ -134,7 +128,9 @@ struct TrendChart: View {
     var showsRangePicker = true
     var style: Style = .full
 
+    private let period: PlotPeriod
     @State private var selectedDate: Date?
+    @State private var comparing = false
     @Environment(\.locale) private var locale
     @ScaledMetric(relativeTo: .caption) private var fullHeight: CGFloat = 168
 
@@ -149,6 +145,8 @@ struct TrendChart: View {
         self.yDomain = metric.yDomain
         self.format = { metric.format($0, locale: $1) }
         self.points = points
+        let span = range.wrappedValue
+        period = PlotPeriod(points: points, days: span.rawValue, weekly: span == .quarter, hrv: metric == .hrv && style == .full)
         _range = range
         self.showsRangePicker = showsRangePicker
         self.style = style
@@ -168,6 +166,8 @@ struct TrendChart: View {
         self.yDomain = yDomain
         self.format = format
         self.points = points
+        let span = range.wrappedValue
+        period = PlotPeriod(points: points, days: span.rawValue, weekly: span == .quarter, hrv: false)
         _range = range
         self.showsRangePicker = showsRangePicker
         self.style = style
@@ -176,57 +176,27 @@ struct TrendChart: View {
 
     // MARK: data
 
-    struct Bucket: Identifiable, Hashable {
-        let date: Date
-        let value: Double?
-        /// Contiguous run of known values, so gaps break the line.
-        let run: Int
-        var id: Date { date }
-    }
-
-    private var calendar: Calendar { .current }
+    typealias Bucket = PlotPeriod.Bucket
+    private var buckets: [Bucket] { period.buckets }
+    private var window: TrendWindow { period.current }
     private var bucketUnit: Calendar.Component { range == .quarter ? .weekOfYear : .day }
 
-    /// The visible days (or weekly means for 90 days), oldest first.
-    var buckets: [Bucket] {
-        let sorted = points.sorted { $0.date < $1.date }
-        guard let last = sorted.last else { return [] }
-        let end = calendar.startOfDay(for: last.date)
-        guard let start = calendar.date(byAdding: .day, value: -(range.rawValue - 1), to: end) else { return [] }
-        let days = sorted.filter { $0.date >= start && calendar.startOfDay(for: $0.date) <= end }
-        var raw: [(Date, Double?)]
-        if range == .quarter {
-            var weeks: [Date: [Double]] = [:]
-            var order: [Date] = []
-            for day in days {
-                let week = calendar.dateInterval(of: .weekOfYear, for: day.date)?.start ?? day.date
-                if weeks[week] == nil { weeks[week] = []; order.append(week) }
-                if let v = day.value { weeks[week]?.append(v) }
-            }
-            raw = order.map { week in
-                let values = weeks[week] ?? []
-                return (week, values.isEmpty ? nil : values.reduce(0, +) / Double(values.count))
-            }
-        } else {
-            raw = days.map { (calendar.startOfDay(for: $0.date), $0.value) }
-        }
-        var run = 0
-        var previousKnown = false
-        return raw.map { date, value in
-            if value != nil && !previousKnown { run += 1 }
-            previousKnown = value != nil
-            return Bucket(date: date, value: value, run: run)
-        }
+    private var comparingNow: Bool { style == .full && comparing && period.prior.count > 0 }
+
+    private var coverage: String {
+        String(localized: "\(window.count) of \(range.rawValue) days recorded")
     }
 
-    private func average(_ buckets: [Bucket]) -> Double? {
-        let known = buckets.compactMap(\.value)
-        return known.isEmpty ? nil : known.reduce(0, +) / Double(known.count)
-    }
-
-    private func domain(_ buckets: [Bucket], average: Double?) -> ClosedRange<Double> {
+    private func domain(_ buckets: [Bucket]) -> ClosedRange<Double> {
         if let yDomain { return yDomain }
-        let known = buckets.compactMap(\.value) + (average.map { [$0] } ?? [])
+        var known = buckets.compactMap(\.value)
+        if comparingNow { known += buckets.compactMap(\.previous) }
+        for bucket in buckets {
+            if let ref = bucket.reference, ref.days >= Analysis.minDays, let low = ref.low, let high = ref.high {
+                known.append(low)
+                known.append(high)
+            }
+        }
         guard let lo = known.min(), let hi = known.max() else { return 0...1 }
         if mark == .bars { return 0...max(hi * 1.1, 1) }
         let pad = max((hi - lo) * 0.25, 1)
@@ -240,17 +210,14 @@ struct TrendChart: View {
         return inside.count >= 3 ? inside : inside + [domain.upperBound]
     }
 
-    private func nearest(to date: Date, in buckets: [Bucket]) -> Bucket? {
-        buckets.filter { $0.value != nil }.min { abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date)) }
-    }
-
     // MARK: view
 
     var body: some View {
         let buckets = buckets
-        let average = average(buckets)
-        let selected = selectedDate.flatMap { nearest(to: $0, in: buckets) }
-        VStack(alignment: .leading, spacing: style == .full ? FBSpace.xs : FBSpace.xs) {
+        let average = window.average
+        let selected = selectedDate.flatMap { period.bucket(at: $0) }
+        let hasRunningTotal = points.contains { $0.isUnfinished && $0.value != nil }
+        VStack(alignment: .leading, spacing: FBSpace.xs) {
             switch style {
             case .full:
                 Text(heading)
@@ -294,15 +261,43 @@ struct TrendChart: View {
                 .accessibilityElement(children: .combine)
             }
             if average == nil {
-                Text("No data for these days.")
+                Text(hasRunningTotal ? String(localized: "Only completed days count toward the average.")
+                                     : String(localized: "No data for these days."))
                     .textStyle(.body)
                     .foregroundStyle(.textSecondary)
                     .frame(maxWidth: .infinity, minHeight: chartHeight, alignment: .center)
                     .overlay(alignment: .bottom) { baseline }
-            } else {
-                chart(buckets: buckets, average: average, selected: selected)
+            } else if let domain = period.domain {
+                if style == .full {
+                    chart(buckets: buckets, domain: domain, average: average, selected: selected)
+                        .simultaneousGesture(MagnifyGesture().onEnded { zoom($0.magnification) })
+                    HStack {
+                        Text(coverage)
+                        Spacer(minLength: FBSpace.xs)
+                        if range == .quarter { Text("Weekly points") }
+                    }
+                    .textStyle(.caption)
+                    .foregroundStyle(.textSecondary)
+                    if hasRunningTotal {
+                        Text("Only completed days count toward the average.")
+                            .textStyle(.caption).foregroundStyle(.textSecondary)
+                    }
+                    if selected == nil {
+                        Text("Tap a point to inspect its value.").textStyle(.caption).foregroundStyle(.textSecondary)
+                    }
+                    if let focus = selected ?? buckets.last, let ref = focus.reference {
+                        ReferenceLegend(reference: ref, date: focus.start)
+                    }
+                    controls(selected)
+                    if comparingNow { comparison(selected) }
+                } else {
+                    chart(buckets: buckets, domain: domain, average: average, selected: nil)
+                        .allowsHitTesting(false)
+                }
             }
         }
+        .onChange(of: range) { selectedDate = nil }
+        .onChange(of: period.buckets.last?.end) { selectedDate = nil }
         .accessibilityElement(children: .contain)
     }
 
@@ -314,12 +309,8 @@ struct TrendChart: View {
     }
 
     /// The mean of the shown days against the mean of the same number of days before them.
-    /// Nil when either side has fewer than 3 days, so for 90 days (the points go back 90).
     private var changeOnPreviousPeriod: MetricDelta? {
-        let now = points.suffix(range.rawValue).compactMap(\.value)
-        let before = points.dropLast(range.rawValue).suffix(range.rawValue).compactMap(\.value)
-        guard now.count >= 3, before.count >= 3 else { return nil }
-        let difference = now.reduce(0, +) / Double(now.count) - before.reduce(0, +) / Double(before.count)
+        guard let difference = window.change else { return nil }
         let text = format(abs(difference), locale)
         if format(0, locale) == text { return MetricDelta(.flat, text) }
         return MetricDelta(difference > 0 ? .up : .down, text)
@@ -339,18 +330,18 @@ struct TrendChart: View {
     /// "76 avg · 7 days", or while scrubbing "58 Tue 13 Oct".
     @ViewBuilder private func valueLine(average: Double?, selected: Bucket?) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: FBSpace.xs) {
-            if let selected, let value = selected.value {
-                Text(format(value, locale))
+            if let selected {
+                Text(selected.value.map { format($0, locale) } ?? "–")
                     .textStyle(.figureM)
                     .foregroundStyle(.textPrimary)
-                Text(selectedLabel(selected.date))
+                Text(selectedLabel(selected))
                     .textStyle(.subhead)
                     .foregroundStyle(.textSecondary)
             } else if let average {
                 Text(format(average, locale))
                     .textStyle(.figureM)
                     .foregroundStyle(.textPrimary)
-                Text(range == .quarter ? String(localized: "weekly avg") : String(localized: "avg · \(range.title)"))
+                Text(String(localized: "avg · \(range.title)"))
                     .textStyle(.subhead)
                     .foregroundStyle(.textSecondary)
             } else {
@@ -363,12 +354,11 @@ struct TrendChart: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func selectedLabel(_ date: Date) -> String {
-        if range == .quarter {
-            let day = date.formatted(.dateTime.day().month(.abbreviated).locale(locale))
-            return String(localized: "week of \(day)", comment: "Selected weekly mean")
+    private func selectedLabel(_ bucket: Bucket) -> String {
+        if bucket.start < bucket.end {
+            return (bucket.start ..< bucket.end).formatted(.interval.day().month(.abbreviated).locale(locale))
         }
-        return date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).locale(locale))
+        return bucket.start.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).locale(locale))
     }
 
     private func axisNumber(_ value: Double) -> String {
@@ -376,12 +366,13 @@ struct TrendChart: View {
         return value.formatted(.number.precision(.fractionLength(0...1)).locale(locale))
     }
 
-    private func chart(buckets: [Bucket], average: Double?, selected: Bucket?) -> some View {
-        let yDomain = domain(buckets, average: average)
+    private func chart(buckets: [Bucket], domain: ClosedRange<Date>, average: Double?, selected: Bucket?) -> some View {
+        let yDomain = self.domain(buckets)
         let bandTicks = ticks(yDomain)
         let lastKnown = buckets.last { $0.value != nil }
         let runs = Dictionary(grouping: buckets.filter { $0.value != nil }, by: \.run)
         return Chart {
+            referenceMarks(buckets)
             switch mark {
             case .bars:
                 ForEach(buckets.filter { $0.value != nil }) { bucket in
@@ -418,16 +409,17 @@ struct TrendChart: View {
                         .symbolSize(64)
                 }
             }
-            if let average {
+            if comparingNow { earlierMarks(buckets) }
+            if let average, !comparingNow {
                 RuleMark(y: .value("Average", average))
                     .lineStyle(StrokeStyle(lineWidth: FBStroke.hairline, dash: [4, 4]))
                     .foregroundStyle(.textSecondary)
             }
-            if let selected, let value = selected.value {
+            if let selected {
                 RuleMark(x: .value("Selected", selected.date, unit: bucketUnit))
                     .lineStyle(StrokeStyle(lineWidth: FBStroke.hairline))
                     .foregroundStyle(.textSecondary)
-                if mark == .line {
+                if mark == .line, let value = selected.value {
                     PointMark(x: .value("Day", selected.date, unit: bucketUnit), y: .value(title, value))
                         .foregroundStyle(.surface)
                         .symbol(.square)
@@ -439,8 +431,11 @@ struct TrendChart: View {
                 }
             }
         }
+        .chartXScale(domain: domain)
         .chartYScale(domain: yDomain)
-        .chartXSelection(value: $selectedDate)
+        .inspectDates(style == .full) { date in
+            selectedDate = period.plottedBucket(at: date)?.start
+        }
         .chartXAxis {
             if style == .full {
                 switch range {
@@ -484,6 +479,7 @@ struct TrendChart: View {
             plot.overlay(alignment: .bottom) { baseline }
         }
         .frame(height: chartHeight)
+        .accessibilityIdentifier("freeband.trend.chart")
         .accessibilityLabel(heading)
         .accessibilityChartDescriptor(self)
     }
@@ -501,18 +497,160 @@ struct TrendChart: View {
     }
 }
 
+private extension TrendChart {
+    func zoom(_ scale: CGFloat) {
+        let days = PlotPeriod.zoom(days: range.rawValue, scale: Double(scale))
+        if let next = TrendRange(rawValue: days), range != next { range = next }
+    }
+
+    func controls(_ selected: Bucket?) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: FBSpace.xs) {
+                compareButton.fixedSize()
+                Spacer(minLength: 0)
+                selectionButtons(selected)
+            }
+            VStack(alignment: .leading, spacing: FBSpace.xs) {
+                compareButton
+                selectionButtons(selected)
+            }
+        }
+    }
+
+    @ViewBuilder var compareButton: some View {
+        if period.prior.count > 0 {
+            Button { comparing.toggle() } label: {
+                HStack(spacing: FBSpace.xxs) {
+                    PixelIcon(comparing ? .check : .layers, size: 16).accessibilityHidden(true)
+                    Text("Compare").textStyle(.subhead)
+                }
+            }
+            .buttonStyle(.pixel(comparing ? .primary : .secondary, minHeight: 44))
+            .fbStateAnimation(comparing)
+            .accessibilityIdentifier("freeband.trend.compare")
+            .accessibilityAddTraits(comparing ? .isSelected : [])
+        }
+    }
+
+    func selectionButtons(_ selected: Bucket?) -> some View {
+        HStack(spacing: 0) {
+            if selected != nil {
+                Button { selectedDate = nil } label: { PixelIcon(.x, size: 24).frame(width: 44, height: 44) }
+                    .accessibilityIdentifier("freeband.trend.clear")
+                    .accessibilityLabel(Text("Clear selection"))
+            }
+            Button { zoom(0.5) } label: { PixelIcon(.minus, size: 24).frame(width: 44, height: 44) }
+                .accessibilityIdentifier("freeband.trend.out")
+                .accessibilityLabel(Text("Zoom out"))
+                .disabled(range == .quarter)
+            Button { zoom(2) } label: { PixelIcon(.plus, size: 24).frame(width: 44, height: 44) }
+                .accessibilityIdentifier("freeband.trend.in")
+                .accessibilityLabel(Text("Zoom in"))
+                .disabled(range == .week)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.textPrimary)
+    }
+
+    func comparison(_ selected: Bucket?) -> some View {
+        let earlier = selected == nil ? period.prior.average : selected?.previous
+        let begin = selected?.previousStart ?? buckets.first?.previousStart
+        let end = selected?.previousEnd ?? buckets.last?.previousEnd
+        return HStack(spacing: FBSpace.xs) {
+            Path { path in
+                path.move(to: .init(x: 0, y: 2))
+                path.addLine(to: .init(x: 22, y: 2))
+            }
+            .stroke(.textSecondary, style: StrokeStyle(lineWidth: 2, dash: [4, 4]))
+            .frame(width: 22, height: 4)
+            .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Previous period").textStyle(.subhead).foregroundStyle(.textBody)
+                if let begin, let end {
+                    Text((begin ..< end).formatted(.interval.day().month(.abbreviated).year().locale(locale)))
+                        .textStyle(.caption).foregroundStyle(.textSecondary)
+                }
+                if selected == nil {
+                    Text("\(period.prior.count) of \(range.rawValue) days recorded")
+                        .textStyle(.caption).foregroundStyle(.textSecondary)
+                }
+            }
+            Spacer(minLength: 0)
+            Text(earlier.map { format($0, locale) } ?? "–").textStyle(.figureS).foregroundStyle(.textPrimary)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    @ChartContentBuilder func referenceMarks(_ buckets: [Bucket]) -> some ChartContent {
+        ForEach(buckets) { bucket in
+            if let ref = bucket.reference, ref.days >= Analysis.minDays, let low = ref.low, let high = ref.high {
+                RectangleMark(x: .value("Day", bucket.date, unit: bucketUnit),
+                              yStart: .value("Low", low), yEnd: .value("High", high), width: .ratio(1))
+                    .foregroundStyle(PixelDither.quarter.paint())
+            }
+        }
+    }
+
+    @ChartContentBuilder func earlierMarks(_ buckets: [Bucket]) -> some ChartContent {
+        ForEach(buckets) { bucket in
+            if let value = bucket.previous {
+                LineMark(x: .value("Day", bucket.date, unit: bucketUnit), y: .value("Prior", value),
+                         series: .value("Run", -bucket.previousRun))
+                    .foregroundStyle(Color.textSecondary)
+                    .lineStyle(StrokeStyle(lineWidth: 2, lineJoin: .miter, dash: [4, 4]))
+                    .interpolationMethod(.stepCenter)
+                PointMark(x: .value("Day", bucket.date, unit: bucketUnit), y: .value("Prior", value))
+                    .foregroundStyle(Color.textSecondary)
+                    .symbol(.square)
+                    .symbolSize(16)
+            }
+        }
+    }
+}
+
+struct ReferenceLegend: View {
+    let reference: VitalRange
+    let date: Date
+
+    var body: some View {
+        HStack(alignment: .top, spacing: FBSpace.xs) {
+            Rectangle().fill(PixelDither.quarter.paint())
+                .frame(width: 16, height: 12).padding(.top, 4)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: FBSpace.xxs) {
+                if reference.days >= Analysis.minDays, let low = reference.low, let high = reference.high {
+                    let limits = FBFormat.number(low) + "–" + FBFormat.number(high) + " ms"
+                    Text("Personal range · \(limits)").textStyle(.subhead).foregroundStyle(.textPrimary)
+                    let label = date.formatted(.dateTime.day().month(.abbreviated))
+                    Text("\(reference.days) recorded nights before \(label)")
+                        .textStyle(.caption).foregroundStyle(.textSecondary)
+                } else {
+                    Text("Building your range · \(reference.days)/\(Analysis.minDays) nights")
+                        .textStyle(.subhead).foregroundStyle(.textSecondary)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
 extension TrendChart: AXChartDescriptorRepresentable {
     func makeChartDescriptor() -> AXChartDescriptor {
         let buckets = buckets
-        let labels = buckets.map { $0.date.formatted(.dateTime.day().month(.abbreviated)) }
+        let labels = buckets.map(selectedLabel)
         let x = AXCategoricalDataAxisDescriptor(title: range == .quarter ? String(localized: "Week") : String(localized: "Day"),
                                                 categoryOrder: labels)
-        let yRange = domain(buckets, average: average(buckets))
+        let yRange = domain(buckets)
         let y = AXNumericDataAxisDescriptor(title: heading, range: yRange, gridlinePositions: thresholds) { format($0, .current) }
         let points = zip(labels, buckets).map { label, bucket in AXDataPoint(x: label, y: bucket.value) }
-        let series = AXDataSeriesDescriptor(name: title, isContinuous: mark == .line, dataPoints: points)
-        let summary = average(buckets).map { String(localized: "Average \(format($0, .current))") }
-        return AXChartDescriptor(title: heading, summary: summary, xAxis: x, yAxis: y, additionalAxes: [], series: [series])
+        var series = [AXDataSeriesDescriptor(name: title, isContinuous: mark == .line, dataPoints: points)]
+        if comparingNow {
+            let prior = zip(labels, buckets).map { label, bucket in AXDataPoint(x: label, y: bucket.previous) }
+            series.append(AXDataSeriesDescriptor(name: String(localized: "Previous period"), isContinuous: true, dataPoints: prior))
+        }
+        let summary = window.average.map { String(localized: "Average \(format($0, .current))") + ", " + coverage }
+        return AXChartDescriptor(title: heading, summary: summary, xAxis: x, yAxis: y, additionalAxes: [], series: series)
     }
 }
 

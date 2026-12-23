@@ -6,6 +6,7 @@ import SwiftUI
 struct Sparkline: View {
     let values: [Double?]
     var color: Color = .textSecondary
+    var expands = false
 
     var body: some View {
         Canvas { context, size in
@@ -41,7 +42,7 @@ struct Sparkline: View {
             }
             context.fill(path, with: .color(color))
         }
-        .frame(width: FBSize.sparklineWidth, height: FBSize.sparklineHeight)
+        .frame(width: expands ? nil : FBSize.sparklineWidth, height: expands ? 28 : FBSize.sparklineHeight)
         .accessibilityHidden(true)
     }
 }

@@ -3,10 +3,7 @@ import SwiftUI
 
 extension DayKey {
     /// Local midnight in the phone's time zone.
-    var date: Date {
-        let guess = Date(timeIntervalSince1970: TimeInterval(index) * 86_400)
-        return start(offsetMinutes: TimeZone.current.secondsFromGMT(for: guess) / 60)
-    }
+    var date: Date { startOfDay(in: .current) }
 
     /// Noon of the day: safe for calendar arithmetic and formatting around DST changes.
     var noon: Date { date.addingTimeInterval(12 * 3600) }
@@ -97,14 +94,15 @@ final class HealthHistory {
 
     func value(_ metric: TrendMetric, on day: DayKey) -> Double? {
         switch metric {
+        case .hrv: score(day)?.hrv
         case .recovery: score(.recovery, day)
         case .sleepScore: score(.sleep, day)
         case .strain: score(.strain, day)
         case .sleepHours: sleepMinutes(day).map { $0 / 60 }
-        case .restingHeartRate: score(day)?.rhr ?? summary(day)?.hrResting.map(Double.init)
+        case .restingHeartRate: score(day)?.rhr ?? ValidRange.hr(summary(day)?.hrResting).map(Double.init)
         case .steps: summary(day)?.steps.map(Double.init)
-        case .bloodOxygen: result(day)?.spo2?.average ?? summary(day)?.spo2Avg.map(Double.init)
-        case .stress: result(day)?.stress?.average ?? summary(day)?.stressAvg.map(Double.init)
+        case .bloodOxygen: result(day)?.spo2?.average ?? ValidRange.spo2(summary(day)?.spo2Avg).map(Double.init)
+        case .stress: result(day)?.stress?.average ?? ValidRange.stress(summary(day)?.stressAvg).map(Double.init)
         case .activeMinutes: activeMinutes(day).map(Double.init)
         }
     }
@@ -125,9 +123,12 @@ final class HealthHistory {
     /// Daily points ending on `end`, oldest first; days without data are nil (they break lines).
     func points(_ metric: TrendMetric, ending end: DayKey, days: Int = 90,
                 override: [DayKey: Double] = [:]) -> [TrendPoint] {
-        (0..<days).reversed().map { back in
+        let today = DayKey.current()
+        let runningTotal = metric == .steps || metric == .strain || metric == .activeMinutes
+        return (0..<days).reversed().map { back in
             let day = end.adding(days: -back)
-            return TrendPoint(date: day.date, value: override[day] ?? settledValue(metric, on: day))
+            return TrendPoint(date: day.date, value: override[day] ?? settledValue(metric, on: day),
+                              isUnfinished: runningTotal && day == today)
         }
     }
 
@@ -193,7 +194,7 @@ extension HealthHistory {
     /// A day is over when a later day has data.
     func settledRestingHR(_ d: DayKey) -> Double? {
         Analysis.settledRestingHR(scored: score(d)?.rhr, fromSleep: score(d)?.rhrSource == "sleep",
-                                  bandValue: summary(d)?.hrResting.map(Double.init), dayIsOver: d.index < (lastDay?.index ?? d.index))
+                                  bandValue: ValidRange.hr(summary(d)?.hrResting).map(Double.init), dayIsOver: d.index < (lastDay?.index ?? d.index))
     }
 
     /// A metric's value as trends and baselines read it: `value`, except that an unfinished

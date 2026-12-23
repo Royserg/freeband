@@ -162,7 +162,7 @@ extension MacHistory {
         for row in try context.fetch(FetchDescriptor<Sample>(predicate: #Predicate { $0.bandID == id }, sortBy: [SortDescriptor(\.ts)])) {
             if row.kind == "battery" {
                 snapshot.battery = MacHistoryBattery(level: row.level, at: row.ts)
-            } else if row.steps > 0 || row.heartRate > 0 || row.standingHours > 0 {
+            } else if row.steps > 0 || ValidRange.hr(row.heartRate) != nil || row.standingHours > 0 {
                 live[DayKey.current(row.ts).index, default: []].append(row)
             }
         }
@@ -209,10 +209,10 @@ extension MacHistory {
                 beats[minute] = ValidRange.hr(sample.heartRate)
             }
             let valid = beats.compactMap { $0 }
-            day.hrMin = summary?.hrMin ?? valid.min()
-            day.hrMax = summary?.hrMax ?? valid.max()
-            day.hrAvg = summary?.hrAvg ?? Self.mean(valid)
-            day.hrResting = scores[index]?.rhr.map { Int($0.rounded()) } ?? summary?.hrResting
+            day.hrMin = ValidRange.hr(summary?.hrMin) ?? valid.min()
+            day.hrMax = ValidRange.hr(summary?.hrMax) ?? valid.max()
+            day.hrAvg = ValidRange.hr(summary?.hrAvg) ?? Self.mean(valid)
+            day.hrResting = scores[index]?.rhr.map { Int($0.rounded()) } ?? ValidRange.hr(summary?.hrResting)
             day.heartRate = stride(from: 0, to: MinuteSeries.slots, by: 10).compactMap { first in
                 let bucket = beats[first ..< first + 10].compactMap { $0 }
                 guard !bucket.isEmpty else { return nil }
@@ -220,12 +220,12 @@ extension MacHistory {
             }
 
             let oxygen = series?.spo2.compactMap(ValidRange.spo2) ?? []
-            day.spo2Avg = summary?.spo2Avg ?? Self.mean(oxygen)
-            day.spo2Min = summary?.spo2Min ?? oxygen.min()
+            day.spo2Avg = ValidRange.spo2(summary?.spo2Avg) ?? Self.mean(oxygen)
+            day.spo2Min = ValidRange.spo2(summary?.spo2Min) ?? oxygen.min()
             let stress = series?.stress.compactMap(ValidRange.stress) ?? []
-            day.stressAvg = summary?.stressAvg ?? Self.mean(stress)
-            day.stressMin = summary?.stressMin ?? stress.min()
-            day.stressMax = summary?.stressMax ?? stress.max()
+            day.stressAvg = ValidRange.stress(summary?.stressAvg) ?? Self.mean(stress)
+            day.stressMin = ValidRange.stress(summary?.stressMin) ?? stress.min()
+            day.stressMax = ValidRange.stress(summary?.stressMax) ?? stress.max()
 
             if let score = scores[index] {
                 day.hrv = score.hrv

@@ -34,6 +34,8 @@ final class AppModel: ObservableObject {
     private var sessionDrafts: [SampleDraft] = []
     /// What the ingests of the running session parsed, for its report and webhooks.
     private var sessionIngest = IngestSummary()
+    /// A sync owns its ingest until rollup, even if the channel has already returned to hold.
+    @Published private var syncInProgress = false
     /// Earliest day per band whose scores must be recomputed once no session is running.
     var pendingRollup: [UUID: DayKey] = [:]
     private var ingestTask: Task<Void, Never>?
@@ -52,6 +54,8 @@ final class AppModel: ObservableObject {
 
     // Background sync state (methods in AppModel+Background.swift).
     var lastBackgroundSync = Date.distantPast
+    var summaryDelivery = SummaryDelivery()
+    var protectedRun: Int?
     var syncBackgroundTask = UIBackgroundTaskIdentifier.invalid
     var watchers: Set<AnyCancellable> = []
     /// Show sleep on the band (docs/SLEEP-WRITEBACK.md): once per night, after the sync that
@@ -120,12 +124,21 @@ final class AppModel: ObservableObject {
                           pairedPeripheral: UserDefaults.standard.string(forKey: "pairedPeripheral.\(band.id.uuidString)").flatMap(UUID.init))
     }
 
-    func start(_ band: Band, _ purpose: BandLink.Purpose, selectedPeripheral: UUID? = nil) {
-        guard !settingUpBand else { return }
+    @discardableResult
+    func start(_ band: Band, _ purpose: BandLink.Purpose, selectedPeripheral: UUID? = nil) -> Bool {
+        guard !settingUpBand, !isDemo, !link.phase.isBusy, !syncInProgress,
+              purpose != .hold, purpose != .pair else { return false }
+        guard var target = target(for: band) else {
+            if purpose.catalog == .nativeApps {
+                inventoryResults[band.id] = String(localized: "Pair this band before reading its apps.")
+            } else if purpose.face != nil {
+                faceResults[band.id] = String(localized: "Pair this band before applying a watch face.")
+            }
+            return false
+        }
         if purpose.catalog != nil {
-            guard !isDemo, !link.phase.isBusy else { return }
             if case .inventory(let request) = purpose {
-                if case .finishSetup(let receipt) = request, pendingSetup[band.id] != receipt { return }
+                if case .finishSetup(let receipt) = request, pendingSetup[band.id] != receipt { return false }
                 if request != .checkQuickApps { inventories[band.id] = nil }
                 inventoryResults[band.id] = nil
             } else {
@@ -134,38 +147,46 @@ final class AppModel: ObservableObject {
                 inventoryResults[band.id] = nil
                 faceResults[band.id] = nil
             }
-        }
-        guard var target = target(for: band) else {
-            if purpose.catalog == .nativeApps {
-                inventoryResults[band.id] = String(localized: "Pair this band before reading its apps.")
-            } else if purpose.face != nil {
-                faceResults[band.id] = String(localized: "Pair this band before applying a watch face.")
-            }
-            return
-        }
-        if purpose.catalog != nil {
             UIApplication.shared.isIdleTimerDisabled = true
         }
         if purpose == .check { target.selectedPeripheral = selectedPeripheral }
         sessionDrafts = []
-        sessionIngest = IngestSummary()
+        if purpose == .sync {
+            syncInProgress = true
+            sessionIngest = IngestSummary()
+        }
         link.start(target, purpose: purpose)
+        return link.phase.isBusy
     }
 
     func stop() { link.stop() }
 
     private var notificationID: UInt32 = UInt32(Date().timeIntervalSince1970) % 100_000
 
-    /// Shows a notification on the band.
-    func notify(_ band: Band, title: String, body: String) {
+    /// Opening a shortcut can start a foreground sync. Never redirect the command if the
+    /// selection or store changed while waiting for that sync.
+    func waitForShortcut(_ bandID: UUID) async -> Band? {
+        if link.phase.isBusy || syncInProgress {
+            let ready = link.$phase.combineLatest($syncInProgress)
+                .filter { !$0.0.isBusy && !$0.1 }
+                .timeout(.seconds(12), scheduler: DispatchQueue.main)
+            for await _ in ready.values { break }
+        }
+        guard SessionPolicy.shortcutReady(busy: link.phase.isBusy || syncInProgress, cancelled: Task.isCancelled),
+              Self.shared === self, let band = selectedBand(), band.id == bandID else { return nil }
+        return band
+    }
+
+    func notify(_ band: Band, title: String, body: String) -> Bool {
         notificationID &+= 1
-        start(band, .send([MiAuth.notificationCommand(id: notificationID, appName: "Monoband", title: title, body: body)]))
+        return start(band, .notification(MiAuth.notificationCommand(id: notificationID, appName: "Monoband", title: title, body: body)))
     }
 
     /// Starts or stops the band vibrating so it can be found; nothing for a band that ignores it.
-    func findBand(_ band: Band, start vibrating: Bool) {
-        guard band.supportsFind else { return }
-        start(band, .send([MiAuth.findBandCommand(start: vibrating)]))
+    @discardableResult
+    func findBand(_ band: Band, start vibrating: Bool) -> Bool {
+        guard band.supportsFind else { return false }
+        return start(band, .send([MiAuth.findBandCommand(start: vibrating)]))
     }
 
     // MARK: health monitoring settings (docs/CAPABILITIES.md §9)
@@ -208,9 +229,8 @@ final class AppModel: ObservableObject {
         let gets: [UInt64] = [6, 7, 29, 42, 44, 61, 63, 86]
         Task {
             link.note("probe: asking 8/" + gets.map(String.init).joined(separator: ", 8/"))
-            start(band, .send(gets.map(MiAuth.healthGet)))
-            try? await Task.sleep(for: .milliseconds(300))
-            while link.phase.isBusy { try? await Task.sleep(for: .milliseconds(300)) }
+            guard start(band, .send(gets.map(MiAuth.healthGet))) else { return }
+            await waitForSession(link.sessionToken)
             link.note("probe: done")
         }
     }
@@ -267,25 +287,28 @@ final class AppModel: ObservableObject {
 
     private var backgroundTask = UIBackgroundTaskIdentifier.invalid
 
-    /// The app is going to the background. A session the user started ends (Live would keep the
-    /// band measuring). With Stay connected on, the app asks iOS for a few seconds more, so the
-    /// held session can open again before the app is suspended: its retry is a timer, and timers
-    /// don't run in a suspended app. Once it is open, Bluetooth events wake the app
-    /// (docs/STAY-CONNECTED.md section 3).
+    /// A sync or command can finish in the background. Live measurements and catalog
+    /// transfers stop; a held connection may need time to reopen before suspension.
     func enterBackground() {
         scheduleBackgroundRefresh()
-        if link.phase.isBusy, link.phase != .live, link.purpose.catalog == nil {
-            Task { await self.finishInBackground() }
-        } else {
+        if link.phase.isBusy, link.purpose != .live, link.purpose.catalog == nil {
+            let token = link.sessionToken
+            Task { await self.finishInBackground(token) }
+            return
+        }
+        if link.phase.isBusy {
             stop()
         }
-        guard !isDemo, UserDefaults.standard.bool(forKey: Self.stayConnectedKey) else { return }
+        guard !isDemo, UserDefaults.standard.bool(forKey: Self.stayConnectedKey), link.holdState != .connected else { return }
         endBackgroundTask()
         backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "Stay connected") { [weak self] in
             self?.endBackgroundTask()
         }
         updateHold()
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.backgroundGrace) { [weak self] in self?.endBackgroundTask() }
+        let task = backgroundTask
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.backgroundGrace) { [weak self] in
+            if self?.backgroundTask == task { self?.endBackgroundTask() }
+        }
     }
 
     /// Enough for a session to wind down (0.4 s), the wait before the hold (2 s), and a login.
@@ -357,10 +380,8 @@ final class AppModel: ObservableObject {
 
     /// For pull to refresh: starts a sync and returns when the session has ended.
     func syncAndWait(_ band: Band) async {
-        guard !link.phase.isBusy else { return }
-        start(band, .sync)
-        try? await Task.sleep(for: .milliseconds(300))
-        while link.phase.isBusy { try? await Task.sleep(for: .milliseconds(300)) }
+        guard !Task.isCancelled, start(band, .sync) else { return }
+        await waitForSession(link.sessionToken)
     }
 
     private func record(_ id: UUID, _ draft: SampleDraft) {
@@ -427,20 +448,31 @@ final class AppModel: ObservableObject {
         }
         let drafts = sessionDrafts
         sessionDrafts = []
-        guard let band = band(id) else { return }
-        // Only a sync is a sync: a notification, Find or a settings read ends "complete" too.
-        if outcome == .complete, link.purpose == .sync {
+        let isSync = link.purpose == .sync
+        let completedSync = isSync && outcome == .complete
+        let background = UIApplication.shared.applicationState == .background
+        guard let band = band(id) else {
+            if isSync { syncInProgress = false }
+            return
+        }
+        if completedSync {
             band.lastSyncAt = Date()
             try? context.save()
         }
         let device = Payload.Device(band)
         Task {
-            await waitForIngest()
-            let parsed = sessionIngest
-            sessionIngest = IngestSummary()
+            var parsed = IngestSummary()
+            if isSync {
+                await waitForIngest()
+                parsed = sessionIngest
+                sessionIngest = IngestSummary()
+            }
             runPendingRollups()
-            notifyMorningSummary(id)
-            writeBackSleep(id)
+            if isSync { syncInProgress = false }
+            if completedSync {
+                writeBackSleep(id)
+                if background { await notifyMorningSummary(id) }
+            }
             if !parsed.isEmpty {
                 setCalibration(makeReport(parsed, bandID: id, outcome: outcome.label))
             }
@@ -609,7 +641,7 @@ final class AppModel: ObservableObject {
         }
         scheduleIngest()
         await waitForIngest()
-        let quiet = !link.phase.isBusy
+        let quiet = !link.phase.isBusy && !syncInProgress
         let summary = sessionIngest
         if quiet { sessionIngest = IngestSummary() }
         if DailyRollup.isStale(context: context) { rescoreAll() }

@@ -72,15 +72,13 @@ final class AppRouter: ObservableObject {
     }
 
     func find(_ band: Band, model: AppModel) {
-        guard !model.link.phase.isBusy else { return }
-        model.findBand(band, start: true)
+        guard model.findBand(band, start: true) else { return }
         findingSince = Date()
     }
 
     func stopFinding(_ band: Band, model: AppModel) {
+        guard model.findBand(band, start: false) else { return }
         findingSince = nil
-        guard !model.link.phase.isBusy else { return }
-        model.findBand(band, start: false)
     }
 }
 

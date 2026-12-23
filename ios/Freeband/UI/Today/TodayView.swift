@@ -99,6 +99,7 @@ private struct TodayContent: View {
             guard let row = try? context.fetch(FetchDescriptor<MinuteDay>(
                 predicate: #Predicate { $0.bandID == id && $0.dayIndex == index })).first else { continue }
             let steps = row.series.steps.prefix(min(max(minute, 0), MinuteSeries.slots))
+            guard steps.contains(where: { $0 != nil }) else { continue }
             totals.append(Double(steps.reduce(0) { $0 + ($1 ?? 0) }))
         }
         guard !totals.isEmpty else { return [:] }
@@ -127,7 +128,7 @@ private struct TodayContent: View {
         if let minutes, let last = (0 ..< MinuteSeries.slots).last(where: { ValidRange.hr(minutes.heartRate[$0]) != nil }) {
             offer(minutes.heartRate[last] ?? 0, minutes.time(ofMinute: last))
         }
-        if isToday, let live = liveSamples.last(where: { $0.heartRate > 10 }) { offer(live.heartRate, live.ts) }
+        if isToday, let live = liveSamples.last(where: { ValidRange.hr($0.heartRate) != nil }) { offer(live.heartRate, live.ts) }
         return best
     }
 
@@ -226,7 +227,7 @@ private struct TodayContent: View {
             .padding(.top, FBSpace.xs)
             .padding(.bottom, FBSpace.xl)
             .containerRelativeFrame(.horizontal, alignment: .leading)
-            .animation(FBMotion.standard, value: router.isFinding)
+            .fbStateAnimation(router.isFinding)
         }
         .fbScreen()
         .refreshable { await model.syncAndWait(band) }
@@ -282,52 +283,63 @@ private struct TodayContent: View {
 
     /// Recovery leads the day: its ring, and beside it what it was made of.
     private var hero: some View {
-        NavigationLink(value: Route.score(.recovery, day: day.index)) {
-            Card(padding: FBSpace.m) {
+        Card(padding: FBSpace.m) {
+            VStack(alignment: .leading, spacing: FBSpace.s) {
                 let layout = dynamicTypeSize >= .xxLarge
                     ? AnyLayout(VStackLayout(spacing: FBSpace.m))
                     : AnyLayout(HStackLayout(spacing: FBSpace.m))
                 layout {
-                    ScoreArc(kind: .recovery, value: history.score(.recovery, day), style: .hero)
+                    NavigationLink(value: Route.score(.recovery, day: day.index)) {
+                        ScoreArc(kind: .recovery, value: history.score(.recovery, day), style: .hero)
+                            .contentShape(Rectangle())
+                    }
                     VStack(alignment: .leading, spacing: FBSpace.xs) {
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text(ScoreKind.recovery.name)
-                                .textStyle(.headline)
-                                .foregroundStyle(.textPrimary)
-                            Text(history.score(.recovery, day).map { ScoreKind.recovery.band(for: $0).word } ?? String(localized: "No data"))
-                                .textStyle(.subhead)
-                                .foregroundStyle(.textSecondary)
+                        NavigationLink(value: Route.score(.recovery, day: day.index)) {
+                            VStack(alignment: .leading, spacing: 0) {
+                                Text(ScoreKind.recovery.name)
+                                    .textStyle(.headline)
+                                    .foregroundStyle(.textPrimary)
+                                Text(history.score(.recovery, day).map { ScoreKind.recovery.band(for: $0).word } ?? String(localized: "No data"))
+                                    .textStyle(.subhead)
+                                    .foregroundStyle(.textSecondary)
+                            }
+                            .frame(maxWidth: .infinity, minHeight: FBSize.minTarget, alignment: .leading)
+                            .contentShape(Rectangle())
                         }
                         PixelDivider()
-                        VStack(spacing: FBSpace.xxs) {
-                            fact(TodayMetric.restingHeartRate.title, history.settledRestingHR(day).map(FBFormat.bpm))
-                            fact(String(localized: "HRV"), history.score(day)?.hrv.map { String(localized: "\(Int($0.rounded())) ms") })
-                            fact(TodayMetric.sleep.title, history.sleepMinutes(day).map { FBFormat.duration(minutes: $0) })
+                        VStack(spacing: 0) {
+                            fact(.restingHeartRate, TodayMetric.restingHeartRate.title, history.settledRestingHR(day).map(FBFormat.bpm))
+                            fact(.hrv, String(localized: "HRV"), history.score(day)?.hrv.map { String(localized: "\(Int($0.rounded())) ms") })
+                            fact(.sleepHours, TodayMetric.sleep.title, history.sleepMinutes(day).map { FBFormat.duration(minutes: $0) })
                         }
                         confidenceMarker(.recovery)
                     }
                 }
+                RecoveryMovement(history: history, day: day)
             }
         }
         .buttonStyle(.plain)
     }
 
-    private func fact(_ label: String, _ value: String?) -> some View {
+    private func fact(_ metric: TrendMetric, _ label: String, _ value: String?) -> some View {
         let stacked = dynamicTypeSize.isAccessibilitySize
         let layout = stacked
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
-        return layout {
-            Text(label)
-                .textStyle(.subhead)
-                .foregroundStyle(.textSecondary)
-            if !stacked { Spacer(minLength: FBSpace.xs) }
-            Text(value ?? "–")
-                .textStyle(.figureS)
-                .foregroundStyle(value == nil ? Color.textTertiary : Color.textPrimary)
+        return NavigationLink(value: Route.trend(metric, day: day.index)) {
+            layout {
+                Text(label)
+                    .textStyle(.subhead)
+                    .foregroundStyle(.textSecondary)
+                if !stacked { Spacer(minLength: FBSpace.xs) }
+                Text(value ?? "–")
+                    .textStyle(.figureS)
+                    .foregroundStyle(value == nil ? Color.textTertiary : Color.textPrimary)
+            }
+            .frame(maxWidth: .infinity, minHeight: FBSize.minTarget, alignment: .leading)
+            .contentShape(Rectangle())
+            .accessibilityElement(children: .combine)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
     }
 
     /// Sleep and Strain, side by side; one under the other at large text sizes.
@@ -396,10 +408,10 @@ private struct TodayContent: View {
                 }
                 tile(.restingHeartRate)
                 NavigationLink(value: Route.trend(.stress, day: day.index)) {
-                    StatTile(title: String(localized: "Stress"), value: summary?.stressAvg.map { FBFormat.number($0) },
+                    StatTile(title: String(localized: "Stress"), value: ValidRange.stress(summary?.stressAvg).map { FBFormat.number($0) },
                              trend: (0..<7).reversed().map { history.value(.stress, on: day.adding(days: -$0)) },
                              color: .textSecondary,
-                             note: summary.flatMap { s in s.stressMin.flatMap { low in s.stressMax.map { "\(low)–\($0)" } } })
+                             note: stressRange(summary))
                 }
                 .buttonStyle(.plain)
                 tile(.sleep)
@@ -407,6 +419,12 @@ private struct TodayContent: View {
             }
             Footnote(String(localized: "Compared with your 7-day average."))
         }
+    }
+
+    private func stressRange(_ summary: DaySummary?) -> String? {
+        guard let low = ValidRange.stress(summary?.stressMin), let high = ValidRange.stress(summary?.stressMax),
+              low <= high else { return nil }
+        return "\(low)–\(high)"
     }
 }
 
